@@ -1,0 +1,29 @@
+stages:
+  - build
+
+android-debug-apk:
+  stage: build
+  image: ghcr.io/cirruslabs/android-sdk:35
+  timeout: 45m
+  script:
+    - apt-get update -qq && apt-get install -y -qq unzip rsync git
+    - |
+      set -eu
+      if [ -f "GlassLauncher (5).zip" ]; then
+        mkdir -p /tmp/glasslauncher-project
+        unzip -oq "GlassLauncher (5).zip" -d /tmp/glasslauncher-project
+        rsync -a /tmp/glasslauncher-project/ ./
+      fi
+      test -f settings.gradle || test -f settings.gradle.kts || test -f app/build.gradle || test -f app/build.gradle.kts
+    - |
+      if [ -f gradlew ]; then
+        chmod +x gradlew
+        ./gradlew :app:assembleDebug --stacktrace
+      else
+        gradle :app:assembleDebug --stacktrace
+      fi
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - app/build/outputs/apk/debug/*.apk
