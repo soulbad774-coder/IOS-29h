@@ -1,0 +1,68 @@
+name: Android Debug APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Android project from latest ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="GlassLauncher (5).zip"
+          test -f "$archive"
+          mkdir -p /tmp/glasslauncher-project
+          unzip -oq "$archive" -d /tmp/glasslauncher-project
+          echo "=== PROJECT PROGRESS ==="
+          if [ -f /tmp/glasslauncher-project/PROGRESS.md ]; then
+            cat /tmp/glasslauncher-project/PROGRESS.md
+          else
+            echo "PROGRESS.md not found in selected archive"
+          fi
+          echo "=== PROJECT FILES ==="
+          find /tmp/glasslauncher-project -maxdepth 5 -type f | sort
+          rsync -a --exclude='.github/' /tmp/glasslauncher-project/ ./
+          git add -A
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Place Android launcher project at repository root"
+            git push
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: IOS-29h-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
