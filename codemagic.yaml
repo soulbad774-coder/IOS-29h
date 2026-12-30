@@ -1,0 +1,29 @@
+workflows:
+  android-debug:
+    name: IOS-29h Android Debug APK
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      android_signing:
+        - none
+    scripts:
+      - name: Extract Android project
+        script: |
+          set -euo pipefail
+          archive="GlassLauncher (5).zip"
+          test -f "$archive"
+          mkdir -p /tmp/glasslauncher-project
+          unzip -oq "$archive" -d /tmp/glasslauncher-project
+          rsync -a /tmp/glasslauncher-project/ ./
+          test -f settings.gradle || test -f settings.gradle.kts || test -f app/build.gradle || test -f app/build.gradle.kts
+      - name: Build debug APK
+        script: |
+          set -euo pipefail
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew :app:assembleDebug --stacktrace
+          else
+            gradle :app:assembleDebug --stacktrace
+          fi
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
