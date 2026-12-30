@@ -68,3 +68,5 @@ jobs:
           retention-days: 30
 
 # Trigger initial debug APK build.
+
+# Fresh single build trigger: 2026-12-31.
