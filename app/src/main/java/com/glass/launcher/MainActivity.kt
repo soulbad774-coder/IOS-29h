@@ -1,0 +1,285 @@
+package com.glass.launcher
+
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.content.*
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Bundle
+import android.view.*
+import android.widget.*
+
+class MainActivity : Activity() {
+    private val dp by lazy { resources.displayMetrics.density }
+    private fun px(v: Int) = (v * dp).toInt()
+
+    private val prefs by lazy { getSharedPreferences("glass", MODE_PRIVATE) }
+    private lateinit var root: FrameLayout
+    private var ripple: Ripple? = null
+    private lateinit var wall: ImageView
+    private lateinit var clock: TextClock
+    private lateinit var date: TextClock
+    private lateinit var battery: TextView
+    private lateinit var island: TextView
+    private lateinit var grid: GridView
+    private var apps = listOf<android.content.pm.ResolveInfo>()
+    private var batteryText = ""
+
+    private val colors = listOf(
+        intArrayOf(Color.WHITE, 0xFF9AA4B2.toInt(), Color.WHITE),        // silver
+        intArrayOf(0xFFFFF1B8.toInt(), 0xFFC9962C.toInt(), 0xFFFFF1B8.toInt()), // gold
+        intArrayOf(0xFFCDE9FF.toInt(), 0xFF3D8BFF.toInt(), 0xFFE5F4FF.toInt()), // blue
+        intArrayOf(0xFFFFD6E3.toInt(), 0xFFE0567F.toInt(), 0xFFFFE8EF.toInt())) // rose
+
+    private val power = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val pct = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                    val charging = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+                    batteryText = (if (charging) "⚡ " else "") + "$pct%"
+                    battery.text = batteryText
+                }
+                Intent.ACTION_POWER_CONNECTED -> alert("⚡ Charging $batteryText", if (ControlService.running) null else ToneGenerator.TONE_PROP_ACK)
+                Intent.ACTION_POWER_DISCONNECTED -> alert("Unplugged", if (ControlService.running) null else ToneGenerator.TONE_PROP_NACK)
+            }
+        }
+    }
+
+    override fun onCreate(s: Bundle?) {
+        super.onCreate(s)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.BLACK
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        Backdrop.level = prefs.getInt("level", 40)
+
+        root = FrameLayout(this)
+        wall = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        root.addView(wall, -1, -1)
+
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(70), px(16), px(12)) }
+        root.addView(page, -1, -1)
+
+        date = TextClock(this).apply {
+            format12Hour = "EEEE, d MMMM"; format24Hour = "EEEE, d MMMM"
+            textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+        }
+        clock = TextClock(this).apply {
+            format12Hour = "h:mm"; format24Hour = "HH:mm"
+            gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif", Typeface.BOLD); includeFontPadding = false
+            setShadowLayer(12f, 0f, 4f, 0x66000000)
+            setOnClickListener { save("color", (prefs.getInt("color", 0) + 1) % colors.size); styleClock() }
+            setOnLongClickListener { save("layout", (prefs.getInt("layout", 0) + 1) % 3); styleClock(); true }
+        }
+        battery = TextView(this).apply { setTextColor(Color.WHITE); gravity = Gravity.CENTER }
+        page.addView(date, -1, -2)
+        page.addView(clock, -1, -2)
+        page.addView(battery, -1, -2)
+
+        grid = GridView(this).apply {
+            numColumns = 4; verticalSpacing = px(16); selector = GradientDrawable()
+            isVerticalScrollBarEnabled = false
+            setOnScrollListener(object : AbsListView.OnScrollListener {
+                override fun onScrollStateChanged(v: AbsListView, state: Int) {}
+                override fun onScroll(v: AbsListView, a: Int, b: Int, c: Int) = redraw(v)
+            })
+        }
+        page.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = px(24); bottomMargin = px(12) })
+
+        val dock = Glass(this, 28 * dp)
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(10), px(16), px(10)) }
+        val slider = SeekBar(this).apply {
+            max = 100; progress = Backdrop.level
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar, v: Int, user: Boolean) { Backdrop.level = v; save("level", v); redraw(root) }
+                override fun onStartTrackingTouch(s: SeekBar) {}
+                override fun onStopTrackingTouch(s: SeekBar) {}
+            })
+        }
+        val pick = TextView(this).apply {
+            text = "Wallpaper"; setTextColor(Color.WHITE); setPadding(px(8), px(8), 0, px(8))
+            setOnClickListener {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 1)
+            }
+        }
+        row.addView(slider, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(pick)
+        row.addView(TextView(this).apply {
+            text = "Controls"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
+            setOnClickListener { enableControls() }
+            setOnLongClickListener {
+                val on = !prefs.getBoolean("lock", true)
+                prefs.edit().putBoolean("lock", on).apply()
+                alert(if (on) "Glass lock on" else "Glass lock off", null)
+                true
+            }
+        })
+        row.addView(TextView(this).apply {
+            text = "Keys"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
+            setOnClickListener {
+                val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                if (imm.enabledInputMethodList.any { it.packageName == packageName }) imm.showInputMethodPicker()
+                else startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
+            }
+        })
+        dock.addView(row)
+        page.addView(dock, -1, -2)
+
+        island = TextView(this).apply {
+            setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER; maxLines = 1
+            background = GradientDrawable().apply { setColor(Color.BLACK); cornerRadius = 40 * dp; setStroke(2, 0x44FFFFFF) }
+            setOnClickListener { alert("Battery $batteryText", null) }
+        }
+        root.addView(island, FrameLayout.LayoutParams(px(120), px(34), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = px(30) })
+
+        setContentView(root)
+        ripple = Ripple.on(this)
+        styleClock()
+        root.post { loadWallpaper() }
+
+        val f = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        f.addAction(Intent.ACTION_POWER_CONNECTED); f.addAction(Intent.ACTION_POWER_DISCONNECTED)
+        registerReceiver(power, f)
+    }
+
+    /** Asks for one missing permission per tap, then starts the service. */
+    private fun enableControls() {
+        val me = Uri.parse("package:$packageName")
+        val s = android.provider.Settings.System.canWrite(this)
+        when {
+            !android.provider.Settings.canDrawOverlays(this) ->
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, me))
+            !s -> startActivity(Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, me))
+            else -> {
+                startForegroundService(Intent(this, ControlService::class.java))
+                island.visibility = View.GONE
+                Toast.makeText(this, "Controls on", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.action == MotionEvent.ACTION_DOWN) ripple?.drop(e.x, e.y)
+        return super.dispatchTouchEvent(e)
+    }
+
+    override fun onDestroy() { unregisterReceiver(power); super.onDestroy() }
+
+    override fun onResume() {
+        super.onResume()
+        island.visibility = if (ControlService.running) View.GONE else View.VISIBLE
+        val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        apps = packageManager.queryIntentActivities(q, 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+        grid.adapter = Apps()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {}
+
+    private fun save(k: String, v: Int) = prefs.edit().putInt(k, v).apply()
+
+    private fun redraw(v: View) {
+        v.invalidate()
+        if (v is ViewGroup) for (i in 0 until v.childCount) redraw(v.getChildAt(i))
+    }
+
+    private fun styleClock() {
+        val size = floatArrayOf(96f, 72f, 120f)[prefs.getInt("layout", 0)]
+        clock.textSize = size
+        clock.paint.shader = LinearGradient(0f, 0f, 0f, size * resources.displayMetrics.scaledDensity,
+            colors[prefs.getInt("color", 0)], null, Shader.TileMode.MIRROR)
+        clock.invalidate()
+    }
+
+    private fun alert(msg: String, tone: Int?) {
+        island.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (tone != null) {
+            val t = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
+            t.startTone(tone, 250)
+            island.postDelayed({ t.release() }, 500)
+        }
+        island.text = msg
+        resize(px(280))
+        island.removeCallbacks(collapse)
+        island.postDelayed(collapse, 2500)
+    }
+
+    private val collapse = Runnable { island.text = ""; resize(px(120)) }
+
+    private fun resize(to: Int) = ValueAnimator.ofInt(island.width, to).apply {
+        duration = 350
+        interpolator = android.view.animation.OvershootInterpolator()
+        addUpdateListener { island.layoutParams = island.layoutParams.apply { width = it.animatedValue as Int } }
+        start()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        val uri = data?.data ?: return
+        if (req != 1 || res != RESULT_OK) return
+        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        prefs.edit().putString("wall", uri.toString()).apply()
+        root.post { loadWallpaper() }
+    }
+
+    private fun loadWallpaper() {
+        val w = root.width
+        val h = root.height
+        if (w == 0 || h == 0) return
+        val full = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(full)
+        val src = try {
+            prefs.getString("wall", null)?.let { s ->
+                val o = BitmapFactory.Options().apply { inSampleSize = 2 }
+                contentResolver.openInputStream(Uri.parse(s))?.use { BitmapFactory.decodeStream(it, null, o) }
+            }
+        } catch (e: Exception) { null }
+        if (src != null) {
+            val k = maxOf(w.toFloat() / src.width, h.toFloat() / src.height)
+            val dx = (w - src.width * k) / 2
+            val dy = (h - src.height * k) / 2
+            c.drawBitmap(src, null, RectF(dx, dy, dx + src.width * k, dy + src.height * k), Paint(Paint.FILTER_BITMAP_FLAG))
+        } else {
+            c.drawPaint(Paint().apply {
+                shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(),
+                    intArrayOf(0xFF1B2A4A.toInt(), 0xFFB4532A.toInt(), 0xFFF2A93B.toInt()), null, Shader.TileMode.CLAMP)
+            })
+        }
+        wall.setImageBitmap(full)
+        val half = Bitmap.createScaledBitmap(full, w / 8, h / 8, true)
+        val tiny = Bitmap.createScaledBitmap(half, w / 28, h / 28, true)
+        Backdrop.blurred = Bitmap.createScaledBitmap(tiny, w / 6, h / 6, true)
+        redraw(root)
+    }
+
+    private inner class Apps : BaseAdapter() {
+        override fun getCount() = apps.size
+        override fun getItem(i: Int) = apps[i]
+        override fun getItemId(i: Int) = i.toLong()
+        override fun getView(i: Int, old: View?, parent: ViewGroup): View {
+            val app = apps[i]
+            val cell = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val tile = Glass(this@MainActivity, 18 * dp)
+            tile.addView(ImageView(this@MainActivity).apply { setImageDrawable(app.loadIcon(packageManager)) },
+                FrameLayout.LayoutParams(px(46), px(46), Gravity.CENTER))
+            cell.addView(tile, px(64), px(64))
+            cell.addView(TextView(this@MainActivity).apply {
+                text = app.loadLabel(packageManager); textSize = 11f; maxLines = 1
+                setTextColor(Color.WHITE); gravity = Gravity.CENTER; setShadowLayer(6f, 0f, 1f, Color.BLACK)
+            }, -1, -2)
+            cell.setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setClassName(app.activityInfo.packageName, app.activityInfo.name)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return cell
+        }
+    }
+}

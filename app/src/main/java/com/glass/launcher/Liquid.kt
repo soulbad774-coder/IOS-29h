@@ -1,0 +1,61 @@
+package com.glass.launcher
+
+import android.graphics.*
+import android.graphics.drawable.Drawable
+import android.hardware.*
+import kotlin.math.*
+
+/** Yellow liquid behind the keys; it follows the phone's tilt and sloshes. */
+class Liquid : Drawable(), SensorEventListener {
+    private var target = 0f
+    private var slope = 0f
+    private var speed = 0f
+    private var energy = 0f
+    private var phase = 0f
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+
+    override fun onSensorChanged(e: SensorEvent) {
+        val x = e.values[0]
+        val next = (x / max(3f, hypot(e.values[1], e.values[2]))).coerceIn(-.6f, .6f)
+        energy = min(1f, energy + abs(next - target) * 2)
+        target = next
+    }
+
+    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+
+    /** A key press also makes a small splash. */
+    fun splash() { energy = min(1f, energy + .25f) }
+
+    override fun draw(canvas: Canvas) {
+        speed = (speed + (target - slope) * .05f) * .93f
+        slope += speed
+        energy *= .97f
+        phase += .12f
+        val b = bounds
+        val w = b.width().toFloat()
+        val h = b.height().toFloat()
+        val dp = h / 230
+        canvas.drawColor(0xFF15161C.toInt())
+        for (layer in 0..1) {
+            path.reset()
+            path.moveTo(0f, h)
+            var x = 0f
+            while (x <= w + 12) {
+                val wave = sin(x / w * 9 + phase * (if (layer == 0) -1f else 1f) + layer * 2) * (3 + 14 * energy) * dp
+                path.lineTo(x, h * .48f + slope * (x - w / 2) + wave + layer * 8 * dp)
+                x += 12
+            }
+            path.lineTo(w, h)
+            path.close()
+            paint.color = if (layer == 0) 0x88FFE75A.toInt() else 0xDDF2B705.toInt()
+            canvas.drawPath(path, paint)
+        }
+        invalidateSelf()
+    }
+
+    override fun setAlpha(a: Int) {}
+    override fun setColorFilter(f: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.OPAQUE
+}
