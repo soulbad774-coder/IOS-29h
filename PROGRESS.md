@@ -6,12 +6,13 @@
 - Yellow tilt-reactive liquid keyboard; piano audio is disabled.
 - Android 13+ AGSL liquid-glass renderer shared by launcher tiles, dock, control center and keyboard keys: lens refraction, chromatic edge separation and tilt-driven specular highlights.
 - Android 12 and older retain the blurred-wallpaper/translucent glass fallback.
+- Event-only Dynamic Island: hidden by default; animated charging, unplugging and active music events (build-tested).
 - Existing launcher and keyboard interactions retained.
 
 ## Remaining requested stages
 1. [x] Shared AGSL liquid-glass surface and tilt-reactive highlights (Android 13+; fallback on Android 12 and older).
-2. [ ] Event-only Dynamic Island visibility and animation.
-3. [ ] Remove tap ring/ripple animation completely.
+2. [x] Event-only Dynamic Island visibility and animation (build-tested).
+3. [x] Remove tap ring/ripple animation completely (implementation pushed; build pending).
 4. [ ] Redesign control center with top-right swipe, glass tiles and vertical sliders.
 5. [ ] Physical volume-button overlay and accessibility setup.
 6. [ ] Spring animations for app launch/close and drawer.
