@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -14,33 +14,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Android project from latest ZIP
-        shell: bash
-        run: |
-          set -euo pipefail
-          archive="GlassLauncher (5).zip"
-          test -f "$archive"
-          mkdir -p /tmp/glasslauncher-project
-          unzip -oq "$archive" -d /tmp/glasslauncher-project
-          echo "=== PROJECT PROGRESS ==="
-          if [ -f /tmp/glasslauncher-project/PROGRESS.md ]; then
-            cat /tmp/glasslauncher-project/PROGRESS.md
-          else
-            echo "PROGRESS.md not found in selected archive"
-          fi
-          echo "=== PROJECT FILES ==="
-          find /tmp/glasslauncher-project -maxdepth 5 -type f | sort
-          rsync -a --exclude='.github/' /tmp/glasslauncher-project/ ./
-          git add -A
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Place Android launcher project at repository root"
-            git push
-          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -66,7 +39,3 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
-
-# Trigger initial debug APK build.
-
-# Fresh single build trigger: 2026-12-31.
