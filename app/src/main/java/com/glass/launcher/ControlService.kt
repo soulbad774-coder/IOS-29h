@@ -2,6 +2,7 @@ package com.glass.launcher
 
 import android.app.*
 import android.content.*
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -138,7 +139,7 @@ class ControlService : Service() {
             setPadding(px(16), px(16), px(16), px(16))
         }
         box.addView(TextView(this).apply {
-            text = "Control Center"
+            text = "◉  Control Center"
             setTextColor(Color.WHITE); textSize = 21f
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             setPadding(px(4), px(2), 0, px(14))
@@ -168,8 +169,8 @@ class ControlService : Service() {
             })
         }
         val modern = Build.VERSION.SDK_INT >= 29
-        tile("Wi-Fi", "Network", if (modern) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS)
-        tile("Internet", "Mobile data", if (modern) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_DATA_ROAMING_SETTINGS)
+        tile("◉  Wi-Fi", "Network settings", if (modern) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS)
+        tile("⇅  Mobile data", "Internet settings", if (modern) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_DATA_ROAMING_SETTINGS)
         box.addView(tiles)
 
         val audio = getSystemService(AUDIO_SERVICE) as AudioManager
@@ -185,14 +186,27 @@ class ControlService : Service() {
             }
             column.addView(TextView(this).apply {
                 text = title; setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             })
+            val amount = TextView(this).apply {
+                text = (current.coerceIn(0, maxValue.coerceAtLeast(1)) * 100 / maxValue.coerceAtLeast(1)).toString() + "%"
+                setTextColor(0xFFDCEBFF.toInt()); textSize = 11f; gravity = Gravity.CENTER
+            }
+            column.addView(amount)
             val holder = FrameLayout(this).apply { setPadding(0, px(4), 0, px(4)) }
             val seek = SeekBar(this).apply {
                 max = maxValue.coerceAtLeast(1)
                 progress = current.coerceIn(0, max)
                 rotation = -90f
+                progressTintList = ColorStateList.valueOf(0xFFFFD54A.toInt())
+                progressBackgroundTintList = ColorStateList.valueOf(0x66FFFFFF)
+                thumbTintList = ColorStateList.valueOf(0xFFFFE58A.toInt())
+                splitTrack = false
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(s: SeekBar, value: Int, user: Boolean) { if (user) change(value) }
+                    override fun onProgressChanged(s: SeekBar, value: Int, user: Boolean) {
+                        amount.text = (value.coerceIn(0, maxValue.coerceAtLeast(1)) * 100 / maxValue.coerceAtLeast(1)).toString() + "%"
+                        if (user) change(value)
+                    }
                     override fun onStartTrackingTouch(s: SeekBar) {}
                     override fun onStopTrackingTouch(s: SeekBar) {}
                 })
@@ -220,9 +234,12 @@ class ControlService : Service() {
 
         val glass = Glass(this, 32 * dp)
         val base = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                setColor(0xE6152035.toInt()); cornerRadius = 32 * dp
-                setStroke(px(1), 0x55FFFFFF)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xF2243B56.toInt(), 0xE60B1426.toInt(), 0xF22B3D55.toInt())
+            ).apply {
+                cornerRadius = 32 * dp
+                setStroke(px(1), 0x99FFFFFF.toInt())
             }
             elevation = px(18).toFloat()
         }
