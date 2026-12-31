@@ -1,10 +1,21 @@
 # Glass Launcher (Kotlin, no libraries)
-Done (stage 1, not yet build-tested): home launcher, liquid glass tiles/dock, transparency slider,
-wallpaper picker, metallic clock (tap = colour, long press = size), battery, Dynamic Island
-(inside launcher only), charger sound while launcher is running.
-Done (stage 2, not yet build-tested): overlay control center (white handle top right), charger sound over all apps.
-Done (stage 3, not yet build-tested): yellow glass keyboard with piano notes, jelly keys, silent on password/number fields.
-Done (stage 4, not yet build-tested): glass lock cover (long press Controls = on/off), ripple on home and lock.
-Done (stage 5, not yet build-tested): system-wide Dynamic Island while Controls on.
-Keyboard: clear glass keys over yellow liquid that follows phone tilt (Liquid.kt).
-Todo: build on GitHub Actions and fix errors.
+
+## Completed and build-tested
+- Home launcher, app grid, dock, wallpaper picker, clock styling and default-launcher action.
+- Overlay control center and charging notifications.
+- Yellow tilt-reactive liquid keyboard; piano audio is disabled.
+- Android 13+ AGSL liquid-glass renderer shared by launcher tiles, dock, control center and keyboard keys: lens refraction, chromatic edge separation and tilt-driven specular highlights.
+- Android 12 and older retain the blurred-wallpaper/translucent glass fallback.
+- Existing launcher and keyboard interactions retained.
+
+## Remaining requested stages
+1. [x] Shared AGSL liquid-glass surface and tilt-reactive highlights (Android 13+; fallback on Android 12 and older).
+2. [ ] Event-only Dynamic Island visibility and animation.
+3. [ ] Remove tap ring/ripple animation completely.
+4. [ ] Redesign control center with top-right swipe, glass tiles and vertical sliders.
+5. [ ] Physical volume-button overlay and accessibility setup.
+6. [ ] Spring animations for app launch/close and drawer.
+7. [ ] Eight home-screen styles with long-press switching.
+8. [ ] Final keyboard polish and validation.
+
+Each stage must pass GitHub Actions before the next stage begins.
