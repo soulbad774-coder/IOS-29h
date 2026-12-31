@@ -1,0 +1,3 @@
+<resources>
+    <string name="volume_accessibility_description">Intercepts physical volume buttons to display an on-screen Glass Launcher volume slider. It does not read screen content.</string>
+</resources>
