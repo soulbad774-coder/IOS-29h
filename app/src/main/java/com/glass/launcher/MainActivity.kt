@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var wall: ImageView
     private lateinit var clock: TextClock
+    private lateinit var clockStack: LinearLayout
     private lateinit var date: TextClock
     private lateinit var battery: TextView
     private lateinit var island: TextView
@@ -51,7 +52,7 @@ class MainActivity : Activity() {
                     val pct = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
                     val charging = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
                     batteryText = (if (charging) "⚡ " else "") + "$pct%"
-                    battery.text = batteryText
+                    updateBatteryDisplay(pct, charging)
                 }
                 Intent.ACTION_POWER_CONNECTED -> alert("⚡ Charging $batteryText", if (ControlService.running) null else ToneGenerator.TONE_PROP_ACK)
                 Intent.ACTION_POWER_DISCONNECTED -> alert("Unplugged", if (ControlService.running) null else ToneGenerator.TONE_PROP_NACK)
@@ -92,7 +93,7 @@ class MainActivity : Activity() {
         val clockPanel = Glass(this, 30 * dp).apply {
             setPadding(px(12), px(12), px(12), px(14))
         }
-        val clockStack = LinearLayout(this).apply {
+        clockStack = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
@@ -165,6 +166,10 @@ class MainActivity : Activity() {
         }
         row.addView(slider, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(pick)
+        row.addView(TextView(this).apply {
+            text = "Clock"; setTextColor(Color.WHITE); setPadding(px(8), px(8), 0, px(8))
+            setOnClickListener { openClockSettings() }
+        })
         row.addView(TextView(this).apply {
             text = "Controls"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
             setOnClickListener { enableControls() }
@@ -289,16 +294,61 @@ class MainActivity : Activity() {
         val sizes = floatArrayOf(92f, 68f, 132f, 84f, 76f, 108f, 88f, 100f)
         grid.numColumns = columns
         grid.verticalSpacing = px(intArrayOf(16, 8, 22, 18, 6, 26, 14, 18)[style])
-        date.visibility = if (style == 1 || style == 6) View.GONE else View.VISIBLE
+        val twoLines = prefs.getBoolean("twoLines", true)
+        date.visibility = if (twoLines && style != 1 && style != 6) View.VISIBLE else View.GONE
         battery.visibility = if (style == 1 || style == 4) View.GONE else View.VISIBLE
-        clock.textSize = sizes[style]
-        clock.paint.shader = LinearGradient(0f, 0f, 0f, sizes[style] * resources.displayMetrics.scaledDensity,
+        val clockSize = (sizes[style] + intArrayOf(0, -12, 0, 12)[prefs.getInt("clockSize", 0).coerceIn(0, 3)]).coerceIn(48f, 150f)
+        clock.textSize = clockSize
+        val fonts = arrayOf("sans-serif-black", "sans-serif-thin", "serif", "monospace")
+        clock.typeface = Typeface.create(fonts[prefs.getInt("clockFont", 0).coerceIn(0, fonts.lastIndex)], Typeface.NORMAL)
+        val align = when (prefs.getInt("clockAlign", 0).mod(3)) { 1 -> Gravity.START; 2 -> Gravity.END; else -> Gravity.CENTER }
+        clock.gravity = align; date.gravity = align; clockStack.gravity = align
+        clock.format12Hour = if (prefs.getBoolean("twentyFour", false)) "HH:mm" else "h:mm"
+        clock.format24Hour = "HH:mm"
+        clock.paint.shader = LinearGradient(0f, 0f, 0f, clockSize * resources.displayMetrics.scaledDensity,
             colors[(prefs.getInt("color", 0) + style) % colors.size], null, Shader.TileMode.MIRROR)
         clock.invalidate()
         grid.requestLayout()
     }
 
     private fun styleClock() { applyHomeStyle() }
+
+    private fun openClockSettings() {
+        val fonts = arrayOf("Bold", "Thin", "Serif", "Mono")
+        val colourNames = arrayOf("Silver", "Gold", "Blue", "Rose")
+        val sizes = arrayOf("Compact", "Default", "Large", "Extra large")
+        val aligns = arrayOf("Center", "Left", "Right")
+        val items = arrayOf(
+            "Font: " + fonts[prefs.getInt("clockFont", 0).coerceIn(0, 3)],
+            "Colour: " + colourNames[prefs.getInt("color", 0).coerceIn(0, 3)],
+            "Size: " + sizes[prefs.getInt("clockSize", 0).coerceIn(0, 3)],
+            "Alignment: " + aligns[prefs.getInt("clockAlign", 0).mod(3)],
+            if (prefs.getBoolean("twoLines", true)) "Layout: Two lines" else "Layout: One line",
+            if (prefs.getBoolean("twentyFour", false)) "Time: 24-hour" else "Time: 12-hour",
+            if (prefs.getBoolean("batteryFill", true)) "Battery: Fill shown" else "Battery: Text only")
+        android.app.AlertDialog.Builder(this).setTitle("Glass clock settings")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> prefs.edit().putInt("clockFont", (prefs.getInt("clockFont", 0) + 1) % 4).apply()
+                    1 -> save("color", (prefs.getInt("color", 0) + 1) % colors.size)
+                    2 -> prefs.edit().putInt("clockSize", (prefs.getInt("clockSize", 0) + 1) % 4).apply()
+                    3 -> prefs.edit().putInt("clockAlign", (prefs.getInt("clockAlign", 0) + 1) % 3).apply()
+                    4 -> prefs.edit().putBoolean("twoLines", !prefs.getBoolean("twoLines", true)).apply()
+                    5 -> prefs.edit().putBoolean("twentyFour", !prefs.getBoolean("twentyFour", false)).apply()
+                    6 -> prefs.edit().putBoolean("batteryFill", !prefs.getBoolean("batteryFill", true)).apply()
+                }
+                applyHomeStyle()
+                openClockSettings()
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun updateBatteryDisplay(pct: Int, charging: Boolean) {
+        val fill = if (prefs.getBoolean("batteryFill", true)) {
+            val blocks = (pct.coerceIn(0, 100) / 10).coerceIn(0, 10)
+            "▰".repeat(blocks) + "▱".repeat(10 - blocks) + "  "
+        } else ""
+        battery.text = (if (charging) "⚡ " else "") + fill + "$pct%"
+    }
 
     private fun alert(msg: String, tone: Int?) {
         island.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
