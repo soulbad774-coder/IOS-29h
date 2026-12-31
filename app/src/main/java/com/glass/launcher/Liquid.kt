@@ -12,6 +12,8 @@ class Liquid : Drawable(), SensorEventListener {
     private var speed = 0f
     private var energy = 0f
     private var phase = 0f
+    private var dropletX = .5f
+    private var dropletLife = 0f
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
@@ -25,12 +27,13 @@ class Liquid : Drawable(), SensorEventListener {
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
     /** A key press also makes a small splash. */
-    fun splash() { energy = min(1f, energy + .25f) }
+    fun splash(x: Float = .5f) { energy = min(1f, energy + .55f); dropletX = x.coerceIn(.08f, .92f); dropletLife = 1f }
 
     override fun draw(canvas: Canvas) {
         speed = (speed + (target - slope) * .05f) * .93f
         slope += speed
-        energy *= .97f
+        energy *= .965f
+        dropletLife *= .91f
         phase += .12f
         val b = bounds
         val w = b.width().toFloat()
@@ -42,14 +45,27 @@ class Liquid : Drawable(), SensorEventListener {
             path.moveTo(0f, h)
             var x = 0f
             while (x <= w + 12) {
-                val wave = sin(x / w * 9 + phase * (if (layer == 0) -1f else 1f) + layer * 2) * (3 + 14 * energy) * dp
-                path.lineTo(x, h * .48f + slope * (x - w / 2) + wave + layer * 8 * dp)
+                val wave = sin(x / w * 9 + phase * (if (layer == 0) -1f else 1f) + layer * 2) * (3 + 18 * energy) * dp
+                path.lineTo(x, h * .50f + slope * (x - w / 2) + wave + layer * 7 * dp)
                 x += 12
             }
             path.lineTo(w, h)
             path.close()
             paint.color = if (layer == 0) 0x88FFE75A.toInt() else 0xDDF2B705.toInt()
             canvas.drawPath(path, paint)
+        }
+        if (dropletLife > .025f) {
+            val cx = w * dropletX
+            val surface = h * .50f + slope * (cx - w / 2)
+            val lift = (8f + 20f * dropletLife) * dp
+            val radius = (4f + 4f * dropletLife) * dp
+            paint.shader = RadialGradient(cx - radius * .3f, surface - lift - radius * .4f,
+                radius * 1.8f, intArrayOf(0xFFFFFFB5.toInt(), 0xFFFFE34D.toInt(), 0xFFE8A900.toInt()),
+                null, Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, surface - lift, radius, paint)
+            paint.shader = null
+            paint.color = 0xCCFFFFFF.toInt()
+            canvas.drawCircle(cx - radius * .32f, surface - lift - radius * .35f, radius * .20f, paint)
         }
         invalidateSelf()
     }
