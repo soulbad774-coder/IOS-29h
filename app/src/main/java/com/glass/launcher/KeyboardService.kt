@@ -3,8 +3,6 @@ package com.glass.launcher
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
-import android.media.*
-import android.text.InputType
 import android.view.*
 import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
@@ -14,30 +12,10 @@ import kotlin.math.*
 class KeyboardService : InputMethodService() {
     private var shift = false
     private var symbols = false
-    private var secret = false
-    private var note = 0
     private val liquid = Liquid()
     private val sensors by lazy { getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager }
     private lateinit var board: LinearLayout
     private val dp by lazy { resources.displayMetrics.density }
-
-    // C major, C4 to C5, synthesised so no audio files are needed
-    private val piano by lazy {
-        listOf(261.6, 293.7, 329.6, 349.2, 392.0, 440.0, 493.9, 523.3).map { f ->
-            val rate = 22050
-            val pcm = ShortArray(rate / 3) { i ->
-                val t = i.toDouble() / rate
-                val x = 2 * PI * f * t
-                ((sin(x) + .4 * sin(2 * x) + .2 * sin(3 * x)) * exp(-9 * t) * minOf(1.0, t * 200) * 9000).toInt().toShort()
-            }
-            AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build())
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
-                .apply { write(pcm, 0, pcm.size) }
-        }
-    }
 
     override fun onCreateInputView(): View {
         board = LinearLayout(this).apply {
@@ -47,15 +25,6 @@ class KeyboardService : InputMethodService() {
         }
         build()
         return board
-    }
-
-    override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
-        super.onStartInputView(info, restarting)
-        val v = info.inputType and InputType.TYPE_MASK_VARIATION
-        // silent on password fields so notes can't hint at what is typed
-        secret = v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-            v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
-            info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER
     }
 
     override fun onWindowShown() {
@@ -72,7 +41,6 @@ class KeyboardService : InputMethodService() {
 
     override fun onDestroy() {
         sensors.unregisterListener(liquid)
-        piano.forEach { it.release() }
         super.onDestroy()
     }
 
@@ -113,7 +81,6 @@ class KeyboardService : InputMethodService() {
             setShadowLayer(4f, 0f, 1f, Color.BLACK)
             setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                if (!secret) piano[note++ % piano.size].apply { stop(); reloadStaticData(); play() }
                 it.scaleX = 1.25f; it.scaleY = .8f
                 it.animate().scaleX(1f).scaleY(1f).setDuration(300).setInterpolator(OvershootInterpolator(4f)).start()
                 liquid.splash()
