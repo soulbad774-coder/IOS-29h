@@ -1,22 +1,20 @@
-# Glass Launcher (Kotlin, no libraries)
+# IOS-29h Glass Launcher — requested upgrade roadmap
 
-## Completed and build-tested
-- Home launcher, app grid, dock, wallpaper picker, clock styling and default-launcher action.
-- Overlay control center and charging notifications.
-- Yellow tilt-reactive liquid keyboard; piano audio is disabled.
-- Android 13+ AGSL liquid-glass renderer shared by launcher tiles, dock, control center and keyboard keys: lens refraction, chromatic edge separation and tilt-driven specular highlights.
-- Android 12 and older retain the blurred-wallpaper/translucent glass fallback.
-- Event-only Dynamic Island: hidden by default; animated charging, unplugging and active music events (build-tested).
-- Existing launcher and keyboard interactions retained.
+## Compatibility rule
+Preserve existing launcher, app launch, dock, wallpaper, Dynamic Island, accessibility volume controls, keyboard input and control-center behavior. Each stage must pass the GitHub Actions debug APK build before the next stage starts.
 
-## Remaining requested stages
-1. [x] Shared AGSL liquid-glass surface and tilt-reactive highlights (Android 13+; fallback on Android 12 and older).
-2. [x] Event-only Dynamic Island visibility and animation (build-tested).
-3. [x] Remove tap ring/ripple animation completely (GitHub Actions build-tested).
-4. [x] Redesign control center with top-right swipe, glass tiles and vertical sliders (GitHub Actions build-tested).
-5. [ ] Physical volume-button overlay and accessibility setup (implementation pushed; build pending).
-6. [ ] Spring animations for app launch/close and drawer.
-7. [ ] Eight home-screen styles with long-press switching.
-8. [ ] Final keyboard polish and validation.
+## Stages
+1. [x] Shared real liquid glass: Android 13+ AGSL lens refraction, chromatic edge separation, brighter pearl rim/specular highlight and live accelerometer-driven redraw; Android 12 and older blurred-wallpaper fallback. Shared surfaces remain used by icons, dock, panels and keyboard keys. Build required for this stage.
+2. [ ] Large two-line transparent 3D glass clock and date.
+3. [ ] Charging screen: liquid orb, percentage, droplets, Boost action, time-to-full, wattage and temperature (show only values available from Android APIs; do not fabricate).
+4. [ ] Lock screen visual: notification card, torch/camera shortcuts and glass PIN keypad design only. Android system lock/PIN remains the actual security boundary; do not collect or store PIN.
+5. [ ] Clock settings: font, color, size, alignment, one/two lines, 24-hour format and battery fill.
+6. [ ] Glass settings: Clear–Frosted, separate Home/Lock wallpaper, sound, tap tune and Light/Medium/Strong vibration.
+7. [ ] Search button and blurred app drawer.
+8. [ ] Keyboard: rounded glass keys, half-height yellow tilt-reactive liquid and raised yellow droplet on press.
+9. [ ] Control center: Wi-Fi, mobile data and liquid brightness/volume sliders.
 
-Each stage must pass GitHub Actions before the next stage begins.
+## Validation
+- Stage 1 implementation commit: `feb368f50d646fe3f0a74c0f819b2ac50f65d1e3`.
+- Do not mark a stage build-tested until its GitHub Actions run succeeds.
+- Request a real-device screenshot comparison after every successful stage; CI build success alone does not prove visual correctness.
