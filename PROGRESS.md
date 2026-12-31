@@ -10,7 +10,7 @@ Preserve existing launcher, app launch, dock, wallpaper, Dynamic Island, accessi
 4. [x] Lock screen visual: glass notification card, torch/camera shortcuts and decorative glass PIN keypad (Build #62 SUCCESS). Android system lock/PIN remains the actual security boundary; keypad is display-only and does not collect or store PIN.
 5. [x] Clock settings: font, color, size, alignment, one/two lines, 24-hour format and battery fill (Build #54 SUCCESS).
 6. [x] Glass settings: Clear–Frosted, separate Home/Lock wallpaper, sound, tap tune and Off/Light/Medium/Strong vibration (Build #62 SUCCESS; Kotlin annotation compile issue fixed in `db8d736`).
-7. [ ] Search button and blurred app drawer (implementation committed; build pending).
+7. [x] Search button and blurred app drawer (Builds #63–#64 SUCCESS).
 8. [ ] Keyboard: rounded glass keys, half-height yellow tilt-reactive liquid and raised yellow droplet on press.
 9. [ ] Control center: Wi-Fi, mobile data and liquid brightness/volume sliders.
 
@@ -19,4 +19,4 @@ Preserve existing launcher, app launch, dock, wallpaper, Dynamic Island, accessi
 - Do not mark a stage build-tested until its GitHub Actions run succeeds.
 - Request a real-device screenshot comparison after every successful stage; CI build success alone does not prove visual correctness.
 
-- Stage 7 implementation: Search button filters installed apps live; app grid now sits inside a shared Glass drawer panel. Build pending.
+- Stage 7 implementation: Search button filters installed apps live; app grid now sits inside a shared Glass drawer panel (Builds #63–#64 SUCCESS; commits `1cbe827ccb449f5762f19420f9dc2aa2a143b9eb`, `dd04c0785f268434ccc621e5fa2abaabaab4e6c7`).
