@@ -92,7 +92,7 @@ class KeyboardService : InputMethodService() {
     }
 
     private fun key(row: LinearLayout, label: String, weight: Float, action: () -> Unit) {
-        val glass = Glass(this, 12 * dp)
+        val glass = Glass(this, 17 * dp)
         val view = TextView(this).apply {
             text = label; textSize = if (label.length > 3) 14f else 20f
             setTextColor(Color.WHITE); gravity = Gravity.CENTER
@@ -103,7 +103,12 @@ class KeyboardService : InputMethodService() {
                 it.scaleX = 1.12f; it.scaleY = .9f
                 it.animate().scaleX(1f).scaleY(1f).setDuration(300)
                     .setInterpolator(OvershootInterpolator(2.5f)).start()
-                liquid.splash()
+                val keyPos = IntArray(2)
+                val boardPos = IntArray(2)
+                it.getLocationInWindow(keyPos)
+                board.getLocationInWindow(boardPos)
+                val splashX = (keyPos[0] + it.width / 2f - boardPos[0]) / board.width.coerceAtLeast(1)
+                liquid.splash(splashX)
                 action()
             }
             isFocusable = true
