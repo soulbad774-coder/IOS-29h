@@ -73,8 +73,22 @@ class ControlService : Service() {
         registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF))
         if (Settings.canDrawOverlays(this)) {
             handle = View(this).apply {
-                background = GradientDrawable().apply { setColor(0x99FFFFFF.toInt()); cornerRadius = 10 * dp }
-                setOnClickListener { open() }
+                background = GradientDrawable().apply {
+                    setColor(0x553FFFFFF); cornerRadius = 18 * dp
+                    setStroke(px(1), 0x55FFFFFF)
+                }
+                var downY = 0f
+                setOnTouchListener { v, event ->
+                    when (event.action) {
+                        MotionEvent.ACTION_DOWN -> { downY = event.rawY; true }
+                        MotionEvent.ACTION_UP -> {
+                            val distance = event.rawY - downY
+                            if (distance > px(18) || kotlin.math.abs(distance) <= px(18)) open()
+                            true
+                        }
+                        else -> true
+                    }
+                }
             }
             island = TextView(this).apply {
                 setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER; maxLines = 1
@@ -82,7 +96,7 @@ class ControlService : Service() {
                 setOnClickListener { show("Battery " + battery()) }
             }
             wm.addView(island, params(px(110), px(28)).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL })
-            wm.addView(handle, params(px(60), px(14)).apply { gravity = Gravity.TOP or Gravity.END; x = px(8) })
+            wm.addView(handle, params(px(76), px(30)).apply { gravity = Gravity.TOP or Gravity.END; x = px(8); y = px(8) })
         }
     }
 
@@ -119,38 +133,106 @@ class ControlService : Service() {
 
     private fun open() {
         if (panel != null) return
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(16), px(16), px(16)) }
-        val row = LinearLayout(this)
-        fun button(name: String, action: String) = row.addView(label(name).apply {
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply { setColor(0x553D8BFF); cornerRadius = 20 * dp }
-            setOnClickListener { close(); startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }, LinearLayout.LayoutParams(0, px(56), 1f).apply { setMargins(px(4), 0, px(4), 0) })
-        val q = Build.VERSION.SDK_INT >= 29
-        button("Wi-Fi", if (q) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS)
-        button("Data", if (q) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_DATA_ROAMING_SETTINGS)
-        box.addView(row)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(16), px(16), px(16), px(16))
+        }
+        box.addView(TextView(this).apply {
+            text = "Control Center"
+            setTextColor(Color.WHITE); textSize = 21f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            setPadding(px(4), px(2), 0, px(14))
+        })
 
-        box.addView(label("Brightness"))
-        val bright = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
-        box.addView(slider(255, bright) {
-            if (Settings.System.canWrite(this)) Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, maxOf(it, 5))
-        })
+        val tiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun tile(name: String, subtitle: String, action: String) {
+            val surface = Glass(this, 20 * dp)
+            surface.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(px(4), px(10), px(4), px(10))
+                addView(TextView(this@ControlService).apply {
+                    text = name; setTextColor(Color.WHITE); textSize = 15f; gravity = Gravity.CENTER
+                })
+                addView(TextView(this@ControlService).apply {
+                    text = subtitle; setTextColor(0xFFCBD5E1.toInt()); textSize = 10f; gravity = Gravity.CENTER
+                })
+            }, -1, -1)
+            surface.setOnClickListener {
+                close()
+                try { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                catch (_: Exception) { Toast.makeText(this, "Setting unavailable", Toast.LENGTH_SHORT).show() }
+            }
+            tiles.addView(surface, LinearLayout.LayoutParams(0, px(82), 1f).apply {
+                setMargins(px(4), 0, px(4), px(8))
+            })
+        }
+        val modern = Build.VERSION.SDK_INT >= 29
+        tile("Wi-Fi", "Network", if (modern) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS)
+        tile("Internet", "Mobile data", if (modern) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_DATA_ROAMING_SETTINGS)
+        box.addView(tiles)
+
         val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-        box.addView(label("Volume"))
-        box.addView(slider(audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), audio.getStreamVolume(AudioManager.STREAM_MUSIC)) {
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, px(8), 0, px(4))
+        }
+        fun verticalControl(title: String, maxValue: Int, current: Int, change: (Int) -> Unit) {
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+            }
+            column.addView(TextView(this).apply {
+                text = title; setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER
+            })
+            val holder = FrameLayout(this).apply { setPadding(0, px(4), 0, px(4)) }
+            val seek = SeekBar(this).apply {
+                max = maxValue.coerceAtLeast(1)
+                progress = current.coerceIn(0, max)
+                rotation = -90f
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar, value: Int, user: Boolean) { if (user) change(value) }
+                    override fun onStartTrackingTouch(s: SeekBar) {}
+                    override fun onStopTrackingTouch(s: SeekBar) {}
+                })
+            }
+            holder.addView(seek, FrameLayout.LayoutParams(px(172), px(48), Gravity.CENTER))
+            column.addView(holder, LinearLayout.LayoutParams(px(76), px(190)))
+            controls.addView(column, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        val brightness = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+        verticalControl("Brightness", 255, brightness) {
+            if (Settings.System.canWrite(this))
+                Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, it.coerceAtLeast(5))
+        }
+        verticalControl("Volume", audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+            audio.getStreamVolume(AudioManager.STREAM_MUSIC)) {
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, it, 0)
-        })
-        box.addView(label("Close").apply { gravity = Gravity.CENTER; setOnClickListener { close() } }, -1, -2)
+        }
+        box.addView(controls)
+
+        box.addView(TextView(this).apply {
+            text = "Done"; setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER
+            setPadding(0, px(12), 0, px(4))
+            setOnClickListener { close() }
+        }, -1, -2)
 
         val glass = Glass(this, 32 * dp)
-        // dark base keeps text readable over other apps
         val base = FrameLayout(this).apply {
-            background = GradientDrawable().apply { setColor(0xCC14203A.toInt()); cornerRadius = 32 * dp }
+            background = GradientDrawable().apply {
+                setColor(0xE6152035.toInt()); cornerRadius = 32 * dp
+                setStroke(px(1), 0x55FFFFFF)
+            }
+            elevation = px(18).toFloat()
         }
         glass.addView(box)
         base.addView(glass)
+        base.alpha = 0f
+        base.scaleY = 0.88f
         panel = base
-        wm.addView(base, params(px(320), -2).apply { gravity = Gravity.CENTER })
+        wm.addView(base, params(px(320), -2).apply { gravity = Gravity.TOP or Gravity.END; x = px(10); y = px(48) })
+        base.animate().alpha(1f).scaleY(1f).setDuration(260)
+            .setInterpolator(android.view.animation.OvershootInterpolator(0.8f)).start()
     }
 }
