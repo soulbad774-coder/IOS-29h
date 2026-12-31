@@ -116,8 +116,6 @@ class LockActivity : Activity() {
         pinLayer = FrameLayout(this).apply {
             visibility = View.GONE
             setBackgroundColor(0x66050A14)
-            if (Build.VERSION.SDK_INT >= 31) setRenderEffect(
-                android.graphics.RenderEffect.createBlurEffect(22f, 22f, android.graphics.Shader.TileMode.CLAMP))
         }
         val pinContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -161,6 +159,10 @@ class LockActivity : Activity() {
     private fun showPin() {
         if (pinVisible) return
         pinVisible = true
+        if (Build.VERSION.SDK_INT >= 31) {
+            (pinLayer.parent as? ViewGroup)?.getChildAt(0)?.setRenderEffect(
+                android.graphics.RenderEffect.createBlurEffect(18f, 18f, android.graphics.Shader.TileMode.CLAMP))
+        }
         pinLayer.visibility = View.VISIBLE
         pinLayer.alpha = 0f
         pinLayer.animate().alpha(1f).setDuration(220).start()
