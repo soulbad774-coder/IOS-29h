@@ -20,6 +20,8 @@ class LockActivity : Activity() {
     private lateinit var notificationText: TextView
     private var torchOn = false
     private var cameraId: String? = null
+    private var pinVisible = false
+    private lateinit var pinLayer: FrameLayout
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
@@ -38,7 +40,7 @@ class LockActivity : Activity() {
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(d(22), d(48), d(22), d(18))
+            setPadding(d(22), d(72), d(22), d(22))
         }
         val date = TextClock(this).apply {
             format12Hour = "EEEE, d MMMM"; format24Hour = "EEEE, d MMMM"
@@ -47,13 +49,14 @@ class LockActivity : Activity() {
         }
         page.addView(date, -1, d(30))
         val clock = TextClock(this).apply {
-            format12Hour = "h:mm"; format24Hour = "HH:mm"; textSize = 100f
+            format12Hour = "h\nmm"; format24Hour = "HH\nmm"; textSize = 112f
             typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
-            gravity = Gravity.CENTER; setTextColor(Color.WHITE); setShadowLayer(16f, 0f, 4f, 0xCC000000.toInt())
+            gravity = Gravity.CENTER; setTextColor(Color.WHITE); setShadowLayer(20f, 0f, 5f, 0xDD000000.toInt())
+            letterSpacing = -0.055f
         }
-        page.addView(clock, -1, d(130))
+        page.addView(clock, -1, d(238))
         val pct = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) ?: 0
-        page.addView(label("◉  $pct% battery", 14f), -1, d(26))
+        page.addView(label("◉  $pct% battery", 13f).apply { alpha = .86f }, -1, d(24))
 
         val notice = Glass(this, d(24).toFloat()).apply { setPadding(d(16), d(12), d(16), d(12)) }
         val noticeColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -63,7 +66,7 @@ class LockActivity : Activity() {
         }
         noticeColumn.addView(notificationText, -1, -2)
         notice.addView(noticeColumn)
-        page.addView(notice, LinearLayout.LayoutParams(-1, d(82)).apply { topMargin = d(18) })
+        page.addView(notice, LinearLayout.LayoutParams(-1, d(68)).apply { topMargin = d(12) })
 
         page.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
         val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -82,7 +85,7 @@ class LockActivity : Activity() {
         shortcut("◉", "Camera") {
             try { startActivity(Intent("android.media.action.STILL_IMAGE_CAMERA").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
         }
-        page.addView(shortcuts, LinearLayout.LayoutParams(-1, d(78)).apply { bottomMargin = d(12) })
+        page.addView(shortcuts, LinearLayout.LayoutParams(-1, d(72)).apply { bottomMargin = d(10) })
 
         // Visual keypad only: these keys do not read, store, or submit a PIN.
         val keypad = Glass(this, d(26).toFloat()).apply { setPadding(d(10), d(8), d(10), d(8)) }
@@ -103,14 +106,50 @@ class LockActivity : Activity() {
             })
         }
         keypad.addView(grid, -1, -2)
+        keypad.visibility = View.GONE
         page.addView(keypad, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = d(10) })
-        page.addView(label("Swipe up to unlock", 13f).apply { alpha = .85f }, -1, d(30))
+        val unlockHint = label("Swipe up to unlock  •  Tap for passcode", 13f).apply { alpha = .9f }
+        page.addView(unlockHint, -1, d(34))
         root.addView(page, -1, -1)
+
+        // Dedicated translucent passcode presentation, matching the reference video.
+        pinLayer = FrameLayout(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(0x66050A14)
+            if (Build.VERSION.SDK_INT >= 31) setRenderEffect(
+                android.graphics.RenderEffect.createBlurEffect(22f, 22f, android.graphics.Shader.TileMode.CLAMP))
+        }
+        val pinContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(d(24), d(36), d(24), d(28))
+        }
+        pinContent.addView(label("◉", 30f), -1, d(48))
+        pinContent.addView(label("Enter password", 15f), -1, d(34))
+        val pinCard = Glass(this, d(30).toFloat()).apply {
+            setPadding(d(12), d(14), d(12), d(14))
+            addView(grid, FrameLayout.LayoutParams(-1, -2))
+        }
+        pinContent.addView(pinCard, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = d(20); bottomMargin = d(20)
+        })
+        pinContent.addView(label("Use your device's secure lock to unlock", 11f).apply { alpha = .8f }, -1, d(30))
+        pinLayer.addView(pinContent, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        root.addView(pinLayer, FrameLayout.LayoutParams(-1, -1))
+        root.setOnClickListener { showPin() }
         setContentView(root)
         try {
             val cm = getSystemService(CAMERA_SERVICE) as CameraManager
             cameraId = cm.cameraIdList.firstOrNull { id -> cm.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
         } catch (_: Exception) {}
+    }
+
+    private fun showPin() {
+        if (pinVisible) return
+        pinVisible = true
+        pinLayer.visibility = View.VISIBLE
+        pinLayer.alpha = 0f
+        pinLayer.animate().alpha(1f).setDuration(220).start()
     }
 
     private fun toggleTorch() {
@@ -135,10 +174,16 @@ class LockActivity : Activity() {
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         if (e.action == MotionEvent.ACTION_DOWN) { downY = e.rawY; GlassFeedback.tap(this, window.decorView) }
         if (e.action == MotionEvent.ACTION_UP && downY - e.rawY > 150 * resources.displayMetrics.density) {
+            if (!pinVisible) {
+                showPin()
+                return true
+            }
             if (Build.VERSION.SDK_INT >= 26) getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, null)
             finish()
             return true
         }
+        if (e.action == MotionEvent.ACTION_UP && !pinVisible &&
+            kotlin.math.abs(downY - e.rawY) < 24 * resources.displayMetrics.density) showPin()
         return super.dispatchTouchEvent(e)
     }
 
