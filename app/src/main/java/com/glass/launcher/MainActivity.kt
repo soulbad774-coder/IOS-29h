@@ -365,61 +365,153 @@ class MainActivity : Activity() {
 
     private fun styleClock() { applyHomeStyle() }
 
-    private fun openClockSettings() {
-        val fonts = arrayOf("Bold", "Thin", "Serif", "Mono")
-        val colourNames = arrayOf("Silver", "Gold", "Blue", "Rose")
-        val sizes = arrayOf("Compact", "Default", "Large", "Extra large")
-        val aligns = arrayOf("Center", "Left", "Right")
-        val items = arrayOf(
-            "Font: " + fonts[prefs.getInt("clockFont", 0).coerceIn(0, 3)],
-            "Colour: " + colourNames[prefs.getInt("color", 0).coerceIn(0, 3)],
-            "Size: " + sizes[prefs.getInt("clockSize", 0).coerceIn(0, 3)],
-            "Alignment: " + aligns[prefs.getInt("clockAlign", 0).mod(3)],
-            if (prefs.getBoolean("twoLines", true)) "Layout: Two lines" else "Layout: One line",
-            if (prefs.getBoolean("twentyFour", false)) "Time: 24-hour" else "Time: 12-hour",
-            if (prefs.getBoolean("batteryFill", true)) "Battery: Fill shown" else "Battery: Text only")
-        android.app.AlertDialog.Builder(this).setTitle("Glass clock settings")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> prefs.edit().putInt("clockFont", (prefs.getInt("clockFont", 0) + 1) % 4).apply()
-                    1 -> save("color", (prefs.getInt("color", 0) + 1) % colors.size)
-                    2 -> prefs.edit().putInt("clockSize", (prefs.getInt("clockSize", 0) + 1) % 4).apply()
-                    3 -> prefs.edit().putInt("clockAlign", (prefs.getInt("clockAlign", 0) + 1) % 3).apply()
-                    4 -> prefs.edit().putBoolean("twoLines", !prefs.getBoolean("twoLines", true)).apply()
-                    5 -> prefs.edit().putBoolean("twentyFour", !prefs.getBoolean("twentyFour", false)).apply()
-                    6 -> prefs.edit().putBoolean("batteryFill", !prefs.getBoolean("batteryFill", true)).apply()
-                }
-                applyHomeStyle()
-                openClockSettings()
-            }.setNegativeButton("Close", null).show()
-    }
+    private fun openClockSettings() = openReferenceSettings("Clock")
 
-    private fun openGlassSettings() {
-        val levels = intArrayOf(0, 25, 50, 75, 100)
-        val names = arrayOf("Crystal clear", "Clear", "Balanced", "Frosted", "Heavy frosted")
-        val current = prefs.getInt("level", 40)
-        val selected = levels.indices.minByOrNull { kotlin.math.abs(levels[it] - current) } ?: 2
-        val items = arrayOf(
-            "Glass opacity: " + names[selected],
-            "Choose separate lock-screen wallpaper",
-            if (prefs.getBoolean("tapTune", false)) "Tap tune: On" else "Tap tune: Off",
-            "Vibration: " + arrayOf("Off", "Light", "Medium", "Strong")[prefs.getInt("vibration", 1).coerceIn(0, 3)])
-        android.app.AlertDialog.Builder(this).setTitle("Liquid glass settings")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> {
-                        val next = (selected + 1) % levels.size
-                        Backdrop.level = levels[next]
-                        save("level", levels[next])
-                        redraw(root)
+    private fun openGlassSettings() = openReferenceSettings("Glass")
+
+    /** Full-screen translucent settings sheet inspired by the supplied reference video. */
+    private fun openReferenceSettings(initial: String) {
+        val dialog = android.app.Dialog(this)
+        val root = FrameLayout(this).apply { setBackgroundColor(0x88040A14.toInt()) }
+        val panel = Glass(this, 34 * dp).apply {
+            setPadding(px(16), px(18), px(16), px(14))
+            background = GradientDrawable().apply {
+                setColor(0xD91B2A40.toInt())
+                cornerRadius = 34 * dp
+                setStroke(px(1), 0x99FFFFFF.toInt())
+            }
+        }
+        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = "Settings"
+            setTextColor(Color.WHITE); textSize = 24f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "×"; textSize = 30f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setOnClickListener { dialog.dismiss() }
+        }, px(44), px(44))
+        layout.addView(header)
+
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, px(12), 0, px(12))
+        }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var selected = initial
+        fun renderTab(tab: String) {
+            selected = tab
+            tabs.removeAllViews()
+            listOf("Clock", "Glass", "Sound").forEach { name ->
+                val chip = TextView(this).apply {
+                    text = name; textSize = 13f; gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    background = GradientDrawable().apply {
+                        setColor(if (selected == name) 0xAAE5B74A.toInt() else 0x335FFFFFF)
+                        cornerRadius = 24 * dp
+                        setStroke(px(1), 0x66FFFFFF)
                     }
-                    1 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 2)
-                    2 -> prefs.edit().putBoolean("tapTune", !prefs.getBoolean("tapTune", false)).apply()
-                    3 -> prefs.edit().putInt("vibration", (prefs.getInt("vibration", 1) + 1) % 4).apply()
+                    setPadding(px(10), px(10), px(10), px(10))
+                    setOnClickListener { renderTab(name) }
                 }
-                openGlassSettings()
-            }.setNegativeButton("Close", null).show()
+                tabs.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    setMargins(px(4), 0, px(4), 0)
+                })
+            }
+            content.removeAllViews()
+            fun action(title: String, value: String, click: () -> Unit) {
+                val card = Glass(this, 18 * dp).apply {
+                    setPadding(px(14), px(10), px(14), px(10))
+                    isClickable = true
+                    setOnClickListener { click() }
+                }
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                row.addView(TextView(this).apply {
+                    text = title; textSize = 14f; setTextColor(Color.WHITE)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(TextView(this).apply {
+                    text = value; textSize = 12f; setTextColor(0xFFFFE6A1.toInt())
+                    gravity = Gravity.END
+                })
+                card.addView(row, FrameLayout.LayoutParams(-1, -1))
+                content.addView(card, LinearLayout.LayoutParams(-1, px(58)).apply {
+                    bottomMargin = px(8)
+                })
+            }
+            when (tab) {
+                "Clock" -> {
+                    val fonts = arrayOf("Bold", "Thin", "Serif", "Mono")
+                    val colours = arrayOf("Silver", "Gold", "Blue", "Rose")
+                    val sizes = arrayOf("Compact", "Default", "Large", "Extra large")
+                    val aligns = arrayOf("Center", "Left", "Right")
+                    action("Time and date", "Style") { prefs.edit().putBoolean("twoLines", !prefs.getBoolean("twoLines", true)).apply(); applyHomeStyle(); renderTab(tab) }
+                    action("Colour", colours[prefs.getInt("color", 0).coerceIn(0, 3)]) { save("color", (prefs.getInt("color", 0) + 1) % 4); applyHomeStyle(); renderTab(tab) }
+                    action("Font", fonts[prefs.getInt("clockFont", 0).coerceIn(0, 3)]) { prefs.edit().putInt("clockFont", (prefs.getInt("clockFont", 0) + 1) % 4).apply(); applyHomeStyle(); renderTab(tab) }
+                    action("Clock size", sizes[prefs.getInt("clockSize", 0).coerceIn(0, 3)]) { prefs.edit().putInt("clockSize", (prefs.getInt("clockSize", 0) + 1) % 4).apply(); applyHomeStyle(); renderTab(tab) }
+                    action("Alignment", aligns[prefs.getInt("clockAlign", 0).mod(3)]) { prefs.edit().putInt("clockAlign", (prefs.getInt("clockAlign", 0) + 1) % 3).apply(); applyHomeStyle(); renderTab(tab) }
+                    action("24-hour time", if (prefs.getBoolean("twentyFour", false)) "On" else "Off") { prefs.edit().putBoolean("twentyFour", !prefs.getBoolean("twentyFour", false)).apply(); applyHomeStyle(); renderTab(tab) }
+                    action("Battery beside the date", if (prefs.getBoolean("batteryFill", true)) "On" else "Off") { prefs.edit().putBoolean("batteryFill", !prefs.getBoolean("batteryFill", true)).apply(); renderTab(tab) }
+                }
+                "Glass" -> {
+                    val levels = intArrayOf(0, 25, 50, 75, 100)
+                    val names = arrayOf("Crystal clear", "Clear", "Balanced", "Frosted", "Heavy frosted")
+                    val selectedLevel = levels.indices.minByOrNull { kotlin.math.abs(levels[it] - prefs.getInt("level", 40)) } ?: 2
+                    action("Glass opacity", names[selectedLevel]) {
+                        val next = (selectedLevel + 1) % levels.size
+                        Backdrop.level = levels[next]; save("level", levels[next]); redraw(root); renderTab(tab)
+                    }
+                    action("Home wallpaper", "Choose image") {
+                        dialog.dismiss()
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 1)
+                    }
+                    action("Lock screen wallpaper", "Choose image") {
+                        dialog.dismiss()
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 2)
+                    }
+                    action("Eight home styles", homeStyles[prefs.getInt("homeStyle", 0).coerceIn(0, homeStyles.lastIndex)]) {
+                        cycleHomeStyle(); renderTab(tab)
+                    }
+                }
+                else -> {
+                    action("Tap tune", if (prefs.getBoolean("tapTune", false)) "On" else "Off") {
+                        prefs.edit().putBoolean("tapTune", !prefs.getBoolean("tapTune", false)).apply(); renderTab(tab)
+                    }
+                    action("Vibration", arrayOf("Off", "Light", "Medium", "Strong")[prefs.getInt("vibration", 1).coerceIn(0, 3)]) {
+                        prefs.edit().putInt("vibration", (prefs.getInt("vibration", 1) + 1) % 4).apply(); renderTab(tab)
+                    }
+                    action("Glass volume controls", "Accessibility") { dialog.dismiss(); enableVolumeKeys() }
+                    action("Control Center", if (ControlService.running) "Running" else "Enable") { dialog.dismiss(); enableControls() }
+                }
+            }
+        }
+        layout.addView(tabs)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(content, ScrollView.LayoutParams(-1, -2))
+        }
+        layout.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        panel.addView(layout, FrameLayout.LayoutParams(-1, -1))
+        root.addView(panel, FrameLayout.LayoutParams(-1, -1).apply {
+            setMargins(px(10), px(34), px(10), px(24))
+        })
+        dialog.setContentView(root)
+        dialog.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setLayout(-1, -1)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            attributes = attributes.apply { dimAmount = .35f }
+        }
+        renderTab(initial)
+        dialog.show()
+        dialog.window?.setLayout(-1, -1)
     }
 
     private fun updateBatteryDisplay(pct: Int, charging: Boolean) {
