@@ -84,7 +84,10 @@ class MainActivity : Activity() {
             setOnClickListener { save("color", (prefs.getInt("color", 0) + 1) % colors.size); styleClock() }
             setOnLongClickListener { cycleHomeStyle(); true }
         }
-        battery = TextView(this).apply { setTextColor(Color.WHITE); gravity = Gravity.CENTER }
+        battery = TextView(this).apply {
+            setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setOnClickListener { startActivity(Intent(this@MainActivity, ChargingActivity::class.java)) }
+        }
         // Two-line transparent 3D glass clock: date above, oversized time below.
         val clockPanel = Glass(this, 30 * dp).apply {
             setPadding(px(12), px(12), px(12), px(14))
