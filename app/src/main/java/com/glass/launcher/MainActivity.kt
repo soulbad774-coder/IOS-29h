@@ -146,6 +146,10 @@ class MainActivity : Activity() {
             }
         })
         row.addView(TextView(this).apply {
+            text = "Vol keys"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
+            setOnClickListener { enableVolumeKeys() }
+        })
+        row.addView(TextView(this).apply {
             text = "Music"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
             setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         })
@@ -194,6 +198,18 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Controls on", Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    /** Opens Android's explicit accessibility consent screen for physical volume-key filtering. */
+    private fun enableVolumeKeys() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Enable Glass Volume Controls")
+            .setMessage("To show the liquid-glass slider when you press the physical volume buttons, enable Glass Volume Controls in Accessibility settings. Android will ask you to approve this service.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Open settings") { _, _ ->
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .show()
     }
 
     override fun onDestroy() { unregisterReceiver(power); unregisterReceiver(mediaEvents); super.onDestroy() }
