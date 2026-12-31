@@ -35,6 +35,14 @@ class MainActivity : Activity() {
         intArrayOf(0xFFCDE9FF.toInt(), 0xFF3D8BFF.toInt(), 0xFFE5F4FF.toInt()), // blue
         intArrayOf(0xFFFFD6E3.toInt(), 0xFFE0567F.toInt(), 0xFFFFE8EF.toInt())) // rose
 
+    private val mediaEvents = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val show = intent.getBooleanExtra("show", false)
+            if (show) alert(intent.getStringExtra("text") ?: "♫ Playing", null)
+            else if (island.visibility == View.VISIBLE) collapse.run()
+        }
+    }
+
     private val power = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
@@ -139,6 +147,10 @@ class MainActivity : Activity() {
             }
         })
         row.addView(TextView(this).apply {
+            text = "Music"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
+            setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        })
+        row.addView(TextView(this).apply {
             text = "Keys"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
             setOnClickListener {
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
@@ -155,6 +167,7 @@ class MainActivity : Activity() {
             setOnClickListener { alert("Battery $batteryText", null) }
         }
         root.addView(island, FrameLayout.LayoutParams(px(120), px(34), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = px(30) })
+        island.visibility = View.GONE
 
         setContentView(root)
         ripple = Ripple.on(this)
@@ -164,6 +177,9 @@ class MainActivity : Activity() {
         val f = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         f.addAction(Intent.ACTION_POWER_CONNECTED); f.addAction(Intent.ACTION_POWER_DISCONNECTED)
         registerReceiver(power, f)
+        val mediaFilter = IntentFilter("com.glass.launcher.MEDIA_ISLAND")
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(mediaEvents, mediaFilter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(mediaEvents, mediaFilter)
     }
 
     /** Asks for one missing permission per tap, then starts the service. */
@@ -187,11 +203,11 @@ class MainActivity : Activity() {
         return super.dispatchTouchEvent(e)
     }
 
-    override fun onDestroy() { unregisterReceiver(power); super.onDestroy() }
+    override fun onDestroy() { unregisterReceiver(power); unregisterReceiver(mediaEvents); super.onDestroy() }
 
     override fun onResume() {
         super.onResume()
-        island.visibility = if (ControlService.running) View.GONE else View.VISIBLE
+        island.visibility = View.GONE
         val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         apps = packageManager.queryIntentActivities(q, 0)
             .filter { it.activityInfo.packageName != packageName }
@@ -225,12 +241,24 @@ class MainActivity : Activity() {
             island.postDelayed({ t.release() }, 500)
         }
         island.text = msg
+        island.visibility = View.VISIBLE
+        island.alpha = 0f
+        island.scaleY = 0.82f
+        island.animate().alpha(1f).scaleY(1f).setDuration(220).start()
         resize(px(280))
         island.removeCallbacks(collapse)
         island.postDelayed(collapse, 2500)
     }
 
-    private val collapse = Runnable { island.text = ""; resize(px(120)) }
+    private val collapse = Runnable {
+        island.animate().alpha(0f).scaleY(0.82f).setDuration(180).withEndAction {
+            island.visibility = View.GONE
+            island.text = ""
+            island.alpha = 1f
+            island.scaleY = 1f
+            resize(px(120))
+        }.start()
+    }
 
     private fun resize(to: Int) = ValueAnimator.ofInt(island.width, to).apply {
         duration = 350
