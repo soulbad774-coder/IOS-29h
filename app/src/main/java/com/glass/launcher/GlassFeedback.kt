@@ -10,7 +10,7 @@ import android.view.View
 
 /** Small, preference-controlled tactile/audio feedback shared by launcher surfaces. */
 object GlassFeedback {
-    fun tap(context: Context, view: View? = null) {
+    @Suppress("DEPRECATION")\n    fun tap(context: Context, view: View? = null) {
         val prefs = context.getSharedPreferences("glass", Context.MODE_PRIVATE)
         if (prefs.getBoolean("tapTune", false)) {
             try {
@@ -26,7 +26,7 @@ object GlassFeedback {
                 val duration = when (level) { 1 -> 12L; 2 -> 24L; else -> 38L }
                 if (Build.VERSION.SDK_INT >= 26)
                     vibrator.vibrate(VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE))
-                else @Suppress("DEPRECATION") vibrator.vibrate(duration)
+                else vibrator.vibrate(duration)
             } catch (_: Exception) {}
         }
     }
