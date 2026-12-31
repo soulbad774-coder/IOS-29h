@@ -13,7 +13,7 @@
 1. [x] Shared AGSL liquid-glass surface and tilt-reactive highlights (Android 13+; fallback on Android 12 and older).
 2. [x] Event-only Dynamic Island visibility and animation (build-tested).
 3. [x] Remove tap ring/ripple animation completely (GitHub Actions build-tested).
-4. [ ] Redesign control center with top-right swipe, glass tiles and vertical sliders (implementation pushed; build pending).
+4. [x] Redesign control center with top-right swipe, glass tiles and vertical sliders (GitHub Actions build-tested).
 5. [ ] Physical volume-button overlay and accessibility setup.
 6. [ ] Spring animations for app launch/close and drawer.
 7. [ ] Eight home-screen styles with long-press switching.
