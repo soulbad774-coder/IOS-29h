@@ -4,8 +4,8 @@
 Preserve existing launcher, app launch, dock, wallpaper, Dynamic Island, accessibility volume controls, keyboard input and control-center behavior. Each stage must pass the GitHub Actions debug APK build before the next stage starts.
 
 ## Stages
-1. [x] Shared real liquid glass: Android 13+ AGSL lens refraction, chromatic edge separation, brighter pearl rim/specular highlight and live accelerometer-driven redraw; Android 12 and older blurred-wallpaper fallback. Shared surfaces remain used by icons, dock, panels and keyboard keys. Build required for this stage.
-2. [ ] Large two-line transparent 3D glass clock and date.
+1. [x] Shared real liquid glass (Build #43 SUCCESS): Android 13+ AGSL lens refraction, chromatic edge separation, brighter pearl rim/specular highlight and live accelerometer-driven redraw; Android 12 and older blurred-wallpaper fallback. Shared surfaces remain used by icons, dock, panels and keyboard keys. Build required for this stage.
+2. [ ] Large two-line transparent 3D glass clock and date (implementation committed; build pending).
 3. [ ] Charging screen: liquid orb, percentage, droplets, Boost action, time-to-full, wattage and temperature (show only values available from Android APIs; do not fabricate).
 4. [ ] Lock screen visual: notification card, torch/camera shortcuts and glass PIN keypad design only. Android system lock/PIN remains the actual security boundary; do not collect or store PIN.
 5. [ ] Clock settings: font, color, size, alignment, one/two lines, 24-hour format and battery fill.
