@@ -2,7 +2,7 @@ package com.glass.launcher
 
 import android.app.Notification
 import android.content.Intent
-import android.media.MediaController
+import android.media.session.MediaController
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
