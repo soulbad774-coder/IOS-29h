@@ -14,7 +14,7 @@ Preserve existing launcher, app launch, dock, wallpaper, Dynamic Island, accessi
 8. [ ] Keyboard: rounded glass keys, half-height yellow tilt-reactive liquid and raised yellow droplet on press.
 9. [ ] Control center: Wi-Fi, mobile data and liquid brightness/volume sliders.
 
-- Stage 3 integration commits: `d7a4adfd952a25ab5b1e2723e5d95b3081c1ee89`, `87658300a5b69b2592cf15592dee6b4ec670bc6e`, `e38afb68e7324bfc4312e49f45c0ac2e75f66986`, `09262da195e6f0e6f1ff9fbee4ab8934f3ec0b6a` (Builds #47–#50 SUCCESS).\n- Stage 4 lock-screen implementation commits: `cfe3e57dc78580b08f7b605d18e5209e266d7a1e`, `39fc1e67610f6b3a42a6d9af0ee4feefbae77596` (build pending).\n\n## Validation
+- Stage 3 integration commits: `d7a4adfd952a25ab5b1e2723e5d95b3081c1ee89`, `87658300a5b69b2592cf15592dee6b4ec670bc6e`, `e38afb68e7324bfc4312e49f45c0ac2e75f66986`, `09262da195e6f0e6f1ff9fbee4ab8934f3ec0b6a` (Builds #47–#50 SUCCESS).\n\n## Validation
 - Stage 2 implementation commit: `de50b4887178df2fdb7becd457f1e25521f44066` (Build #45 SUCCESS).\n- Stage 1 implementation commit: `feb368f50d646fe3f0a74c0f819b2ac50f65d1e3`.
 - Do not mark a stage build-tested until its GitHub Actions run succeeds.
 - Request a real-device screenshot comparison after every successful stage; CI build success alone does not prove visual correctness.
