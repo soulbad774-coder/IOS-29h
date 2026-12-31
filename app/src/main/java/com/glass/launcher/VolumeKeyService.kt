@@ -58,7 +58,7 @@ class VolumeKeyService : AccessibilityService() {
                     override fun onStartTrackingTouch(seek: SeekBar) {}
                     override fun onStopTrackingTouch(seek: SeekBar) {}
                 })
-            }, LayoutParams(-1, 0, 1f))
+            }, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         val glass = Glass(this, dp(26).toFloat())
         glass.addView(content, FrameLayout.LayoutParams(-1, -1))
