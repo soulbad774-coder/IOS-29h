@@ -435,7 +435,7 @@ class MainActivity : Activity() {
                     text = name; textSize = 13f; gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
                     background = GradientDrawable().apply {
-                        setColor(if (selected == name) 0xAAE5B74A.toInt() else 0x335FFFFFF)
+                        setColor(if (selected == name) 0xAAE5B74A.toInt() else 0x335FFFFF.toInt())
                         cornerRadius = 24 * dp
                         setStroke(px(1), 0x66FFFFFF)
                     }
