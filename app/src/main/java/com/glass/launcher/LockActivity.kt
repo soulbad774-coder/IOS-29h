@@ -40,13 +40,12 @@ class LockActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(d(22), d(48), d(22), d(18))
         }
-        page.addView(label("MONDAY", 13f).apply { alpha = .8f }, -1, d(22))
-        page.addView(label(TextClock(this).apply {
+        val date = TextClock(this).apply {
             format12Hour = "EEEE, d MMMM"; format24Hour = "EEEE, d MMMM"
-        }.text?.toString() ?: "", 18f), -1, d(30))
-        page.addView(label("", 1f).apply {
-            text = ""; addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> }
-        }, 0, 0)
+            textSize = 18f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setShadowLayer(9f, 0f, 2f, 0xAA000000.toInt())
+        }
+        page.addView(date, -1, d(30))
         val clock = TextClock(this).apply {
             format12Hour = "h:mm"; format24Hour = "HH:mm"; textSize = 100f
             typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
