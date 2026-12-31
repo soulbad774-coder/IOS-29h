@@ -150,69 +150,56 @@ class MainActivity : Activity() {
             topMargin = px(2); bottomMargin = px(8)
         })
 
-        val dock = Glass(this, 28 * dp)
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(10), px(16), px(10)) }
-        val slider = SeekBar(this).apply {
-            max = 100; progress = Backdrop.level
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar, v: Int, user: Boolean) { Backdrop.level = v; save("level", v); redraw(root) }
-                override fun onStartTrackingTouch(s: SeekBar) {}
-                override fun onStopTrackingTouch(s: SeekBar) {}
+        // Minimal home: two rows of apps, with a compact icon dock below.
+        grid.numColumns = 4
+        grid.verticalSpacing = px(14)
+        val homeApps = FrameLayout(this).apply {
+            setPadding(px(2), px(8), px(2), px(8))
+        }
+        homeApps.addView(grid, FrameLayout.LayoutParams(-1, -1))
+        page.addView(homeApps, LinearLayout.LayoutParams(-1, 0, 1f).apply {
+            topMargin = px(8); bottomMargin = px(8)
+        })
+
+        val dock = Glass(this, 30 * dp).apply {
+            setPadding(px(8), px(8), px(8), px(8))
+        }
+        val dockRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun dockItem(symbol: String, title: String, action: () -> Unit) {
+            val tile = Glass(this, 18 * dp).apply {
+                isClickable = true
+                isFocusable = true
+                setPadding(px(4), px(5), px(4), px(4))
+                setOnClickListener { GlassFeedback.tap(this@MainActivity, it); action() }
+            }
+            val content = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+            }
+            content.addView(TextView(this).apply {
+                text = symbol; textSize = 23f; gravity = Gravity.CENTER
+                setTextColor(Color.WHITE); setShadowLayer(8f, 0f, 2f, 0xAAFFFFFF.toInt())
+            }, -1, px(30))
+            content.addView(TextView(this).apply {
+                text = title; textSize = 9f; gravity = Gravity.CENTER
+                setTextColor(Color.WHITE); maxLines = 1
+            }, -1, px(15))
+            tile.addView(content, FrameLayout.LayoutParams(-1, -1))
+            dockRow.addView(tile, LinearLayout.LayoutParams(0, px(58), 1f).apply {
+                setMargins(px(4), 0, px(4), 0)
             })
         }
-        val pick = TextView(this).apply {
-            text = "Wallpaper"; setTextColor(Color.WHITE); setPadding(px(8), px(8), 0, px(8))
-            setOnClickListener {
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 1)
-            }
-        }
-        row.addView(slider, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(pick)
-        row.addView(TextView(this).apply {
-            text = "Search"; setTextColor(Color.WHITE); setPadding(px(8), px(8), 0, px(8))
-            setOnClickListener { openAppSearch() }
+        dockItem("▦", "Apps") { openAppDrawer() }
+        dockItem("⌕", "Search") { openAppSearch() }
+        dockItem("◈", "Glass") { openGlassSettings() }
+        dockItem("◷", "Clock") { openClockSettings() }
+        dock.addView(dockRow, FrameLayout.LayoutParams(-1, -2))
+        page.addView(dock, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = px(4)
         })
-        row.addView(TextView(this).apply {
-            text = "Glass"; setTextColor(Color.WHITE); setPadding(px(8), px(8), 0, px(8))
-            setOnClickListener { openGlassSettings() }
-        })
-        row.addView(TextView(this).apply {
-            text = "Clock"; setTextColor(Color.WHITE); setPadding(px(8), px(8), 0, px(8))
-            setOnClickListener { openClockSettings() }
-        })
-        row.addView(TextView(this).apply {
-            text = "Controls"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
-            setOnClickListener { enableControls() }
-            setOnLongClickListener {
-                val on = !prefs.getBoolean("lock", true)
-                prefs.edit().putBoolean("lock", on).apply()
-                alert(if (on) "Glass lock on" else "Glass lock off", null)
-                true
-            }
-        })
-        row.addView(TextView(this).apply {
-            text = "Vol keys"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
-            setOnClickListener { enableVolumeKeys() }
-        })
-        row.addView(TextView(this).apply {
-            text = "Music"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
-            setOnClickListener { startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-        })
-        row.addView(TextView(this).apply {
-            text = "Keys"; setTextColor(Color.WHITE); setPadding(px(12), px(8), 0, px(8))
-            setOnClickListener {
-                val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                if (imm.enabledInputMethodList.any { it.packageName == packageName }) imm.showInputMethodPicker()
-                else startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
-            }
-        })
-        val dockScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            addView(row, ViewGroup.LayoutParams(-2, -2))
-        }
-        dock.addView(dockScroll, FrameLayout.LayoutParams(-1, -2))
-        page.addView(dock, -1, -2)
 
         island = TextView(this).apply {
             setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER; maxLines = 1
@@ -287,40 +274,82 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {}
 
-    /** Search installed launcher apps without changing the normal app-grid launch path. */
-    private fun openAppSearch() {
+    /** Full-screen app drawer; the home page remains a small curated grid. */
+    private fun openAppDrawer(initialQuery: String = "") {
+        val dialog = android.app.Dialog(this)
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(16), px(38), px(16), px(18))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xE9162031.toInt())
+                cornerRadius = px(30).toFloat()
+                setStroke(px(1), 0x88FFFFFF.toInt())
+            }
+        }
+        val heading = TextView(this).apply {
+            text = "Applications"
+            textSize = 26f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+            setPadding(px(4), 0, 0, px(12))
+        }
         val field = EditText(this).apply {
             hint = "Search apps"
             setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(0x99FFFFFF.toInt())
-            setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_search, 0, 0, 0)
-            setPadding(px(14), px(12), px(14), px(12))
+            setPadding(px(14), px(10), px(14), px(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0x33FFFFFF); cornerRadius = px(18).toFloat()
+                setStroke(px(1), 0x55FFFFFF)
+            }
         }
-        val dialog = android.app.AlertDialog.Builder(this)
-            .setTitle("Find an app")
-            .setView(field)
-            .setNegativeButton("Close", null)
-            .create()
+        val list = GridView(this).apply {
+            numColumns = 4
+            verticalSpacing = px(16)
+            horizontalSpacing = px(4)
+            isVerticalScrollBarEnabled = false
+            selector = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+        }
+        val close = TextView(this).apply {
+            text = "Swipe down or tap here to close"
+            textSize = 12f; gravity = Gravity.CENTER
+            setTextColor(0xCCFFFFFF.toInt())
+            setPadding(0, px(10), 0, px(4))
+            setOnClickListener { dialog.dismiss() }
+        }
+        page.addView(heading, -1, -2)
+        page.addView(field, -1, px(48))
+        page.addView(list, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = px(12) })
+        page.addView(close, -1, -2)
+        dialog.setContentView(page)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dialog.show()
+        dialog.window?.setLayout(-1, -1)
+        apps = allApps
+        list.adapter = Apps()
+        fun filter(query: String) {
+            val q = query.trim().lowercase()
+            apps = if (q.isEmpty()) allApps else allApps.filter {
+                it.loadLabel(packageManager).toString().lowercase().contains(q)
+            }
+            list.adapter = Apps()
+        }
         field.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                val query = s?.toString()?.trim()?.lowercase().orEmpty()
-                apps = if (query.isEmpty()) allApps else allApps.filter {
-                    it.loadLabel(packageManager).toString().lowercase().contains(query)
-                }
-                grid.adapter = Apps()
-                if (apps.isEmpty()) Toast.makeText(this@MainActivity, "No matching apps", Toast.LENGTH_SHORT).show()
-            }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = filter(s?.toString().orEmpty())
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
+        field.setText(initialQuery)
         dialog.setOnDismissListener {
             apps = allApps.take(8)
             grid.adapter = Apps()
         }
-        dialog.show()
-        field.requestFocus()
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+    }
+
+    /** Search opens the app drawer directly, not a tiny home-screen grid. */
+    private fun openAppSearch() {
+        openAppDrawer()
     }
 
     private fun save(k: String, v: Int) = prefs.edit().putInt(k, v).apply()
