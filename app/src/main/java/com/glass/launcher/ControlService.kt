@@ -74,7 +74,7 @@ class ControlService : Service() {
         if (Settings.canDrawOverlays(this)) {
             handle = View(this).apply {
                 background = GradientDrawable().apply {
-                    setColor(0x553FFFFFF); cornerRadius = 18 * dp
+                    setColor(0x55FFFFFF.toInt()); cornerRadius = 18 * dp
                     setStroke(px(1), 0x55FFFFFF)
                 }
                 var downY = 0f
