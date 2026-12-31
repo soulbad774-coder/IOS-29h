@@ -199,7 +199,8 @@ class LockActivity : Activity() {
             return true
         }
         if (e.action == MotionEvent.ACTION_UP && !pinVisible &&
-            kotlin.math.abs(downY - e.rawY) < 24 * resources.displayMetrics.density) showPin()
+            kotlin.math.abs(downY - e.rawY) < 24 * resources.displayMetrics.density &&
+            e.rawY < resources.displayMetrics.heightPixels * .72f) showPin()
         return super.dispatchTouchEvent(e)
     }
 
