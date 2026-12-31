@@ -495,7 +495,7 @@ class MainActivity : Activity() {
         layout.addView(tabs)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            addView(content, ScrollView.LayoutParams(-1, -2))
+            addView(content, ViewGroup.LayoutParams(-1, -2))
         }
         layout.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         panel.addView(layout, FrameLayout.LayoutParams(-1, -1))
