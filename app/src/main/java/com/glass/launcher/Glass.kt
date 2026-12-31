@@ -10,6 +10,7 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.widget.FrameLayout
 import kotlin.math.abs
+import java.util.WeakHashMap
 
 /** Shared device tilt for one coherent moving specular highlight across every glass surface. */
 object GlassMotion : SensorEventListener {
@@ -19,8 +20,10 @@ object GlassMotion : SensorEventListener {
         private set
     private var manager: SensorManager? = null
     private var users = 0
+    private val surfaces = WeakHashMap<Glass, Boolean>()
 
-    @Synchronized fun attach(context: Context) {
+    @Synchronized fun attach(context: Context, surface: Glass) {
+        surfaces[surface] = true
         users++
         if (users != 1) return
         manager = context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -29,7 +32,8 @@ object GlassMotion : SensorEventListener {
         }
     }
 
-    @Synchronized fun detach() {
+    @Synchronized fun detach(surface: Glass) {
+        surfaces.remove(surface)
         users = (users - 1).coerceAtLeast(0)
         if (users == 0) {
             manager?.unregisterListener(this)
@@ -42,6 +46,7 @@ object GlassMotion : SensorEventListener {
         val y = (event.values[1] / 9.81f).coerceIn(-1f, 1f)
         tiltX = tiltX * .82f + x * .18f
         tiltY = tiltY * .82f + y * .18f
+        synchronized(this) { surfaces.keys.toList().forEach { it.invalidate() } }
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 }
@@ -79,9 +84,11 @@ class Glass(c: Context, private val radius: Float) : FrameLayout(c) {
             half blue = content.eval(p + bend - float2(1.35, 0.0)).b;
             float2 lightDirection = normalize(float2(-0.45 + tilt.x * 0.8, 0.72 + tilt.y * 0.8));
             float specular = pow(max(0.0, 1.0 - abs(dot(direction, lightDirection))), 20.0);
-            float rim = smoothstep(0.24, 0.49, length(center));
+            float rim = smoothstep(0.30, 0.49, length(center));
+            float pearl = smoothstep(0.40, 0.50, length(center));
             half3 rgb = half3(red, baseColor.g, blue);
-            rgb += half3(0.34, 0.39, 0.48) * half(specular * 0.42 + rim * 0.09);
+            rgb += half3(0.34, 0.39, 0.48) * half(specular * 0.42 + rim * 0.16);
+            rgb += half3(0.92, 0.96, 1.0) * half(pearl * 0.22);
             return half4(rgb, baseColor.a);
         }
     """.trimIndent()
@@ -95,11 +102,11 @@ class Glass(c: Context, private val radius: Float) : FrameLayout(c) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        GlassMotion.attach(context)
+        GlassMotion.attach(context, this)
     }
 
     override fun onDetachedFromWindow() {
-        GlassMotion.detach()
+        GlassMotion.detach(this)
         super.onDetachedFromWindow()
     }
 
