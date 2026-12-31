@@ -10,7 +10,6 @@ import android.view.View
 
 /** Small, preference-controlled tactile/audio feedback shared by launcher surfaces. */
 object GlassFeedback {
-    @Suppress("DEPRECATION")
     fun tap(context: Context, view: View? = null) {
         val prefs = context.getSharedPreferences("glass", Context.MODE_PRIVATE)
         if (prefs.getBoolean("tapTune", false)) {
