@@ -80,6 +80,26 @@ class MainActivity : Activity() {
         page.addView(clock, -1, -2)
         page.addView(battery, -1, -2)
 
+        val defaultLauncher = Glass(this, 18 * dp)
+        val defaultAction = TextView(this).apply {
+            text = "Set as default launcher"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(px(16), px(12), px(16), px(12))
+            setOnClickListener {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS))
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "Press Home, select Glass Launcher, then tap Always", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        defaultLauncher.addView(defaultAction, -1, -2)
+        page.addView(defaultLauncher, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = px(14)
+        })
+
         grid = GridView(this).apply {
             numColumns = 4; verticalSpacing = px(16); selector = GradientDrawable()
             isVerticalScrollBarEnabled = false
