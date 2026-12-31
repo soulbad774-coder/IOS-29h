@@ -14,7 +14,7 @@
 2. [x] Event-only Dynamic Island visibility and animation (build-tested).
 3. [x] Remove tap ring/ripple animation completely (GitHub Actions build-tested).
 4. [x] Redesign control center with top-right swipe, glass tiles and vertical sliders (GitHub Actions build-tested).
-5. [ ] Physical volume-button overlay and accessibility setup.
+5. [ ] Physical volume-button overlay and accessibility setup (implementation pushed; build pending).
 6. [ ] Spring animations for app launch/close and drawer.
 7. [ ] Eight home-screen styles with long-press switching.
 8. [ ] Final keyboard polish and validation.
