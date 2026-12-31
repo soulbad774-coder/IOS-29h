@@ -47,7 +47,7 @@ class VolumeKeyService : AccessibilityService() {
             setPadding(dp(16), dp(10), dp(16), dp(8))
             addView(TextView(this@VolumeKeyService).apply {
                 text = "Volume"; setTextColor(Color.WHITE); textSize = 14f
-            }, LayoutParams(-1, 0, 1f))
+            }, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(SeekBar(this@VolumeKeyService).apply {
                 this.max = max
                 progress = current
