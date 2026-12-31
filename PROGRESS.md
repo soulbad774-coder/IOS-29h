@@ -11,7 +11,7 @@ Preserve existing launcher, app launch, dock, wallpaper, Dynamic Island, accessi
 5. [x] Clock settings: font, color, size, alignment, one/two lines, 24-hour format and battery fill (Build #54 SUCCESS).
 6. [x] Glass settings: Clear–Frosted, separate Home/Lock wallpaper, sound, tap tune and Off/Light/Medium/Strong vibration (Build #62 SUCCESS; Kotlin annotation compile issue fixed in `db8d736`).
 7. [x] Search button and blurred app drawer (Builds #63–#64 SUCCESS).
-8. [ ] Keyboard: rounded glass keys, half-height yellow tilt-reactive liquid and raised yellow droplet on press.
+8. [ ] Keyboard: rounded glass keys, half-height yellow tilt-reactive liquid and raised yellow droplet on press (implementation committed; build pending).
 9. [ ] Control center: Wi-Fi, mobile data and liquid brightness/volume sliders.
 
 - Stage 3 integration commits: `d7a4adfd952a25ab5b1e2723e5d95b3081c1ee89`, `87658300a5b69b2592cf15592dee6b4ec670bc6e`, `e38afb68e7324bfc4312e49f45c0ac2e75f66986`, `09262da195e6f0e6f1ff9fbee4ab8934f3ec0b6a` (Builds #47–#50 SUCCESS).\n\n- Stage 5 clock settings commit: `4b0d089359f2661a118b1b41f9818fc70115ea39` (Build #54 SUCCESS).\n- Stage 6 glass settings commits: `55bb5c9f852d8435072ac9771f0d7d66b60ac3cb`, `2a7b3d3265de4f4a546d3e910bfcb60885217986`, `1186f4309baf6a553ce8f51fe028e99211344c43`, `7227b40a68a190bc0290c9732f3055c37bd22e8` (Build #62 SUCCESS).\n\n## Validation
@@ -20,3 +20,5 @@ Preserve existing launcher, app launch, dock, wallpaper, Dynamic Island, accessi
 - Request a real-device screenshot comparison after every successful stage; CI build success alone does not prove visual correctness.
 
 - Stage 7 implementation: Search button filters installed apps live; app grid now sits inside a shared Glass drawer panel (Builds #63–#64 SUCCESS; commits `1cbe827ccb449f5762f19420f9dc2aa2a143b9eb`, `dd04c0785f268434ccc621e5fa2abaabaab4e6c7`).
+
+- Stage 8 implementation: increased key glass corner radius; yellow liquid wave now sits at half-height, responds to tilt and press energy, and raises a highlighted droplet at the pressed key position. Build pending.
