@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.*
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -12,52 +14,137 @@ import android.os.Bundle
 import android.view.*
 import android.widget.*
 
-/** Glass cover shown before the real system lock. Swipe up to continue. */
+/** Decorative glass lock-screen cover. Android's own keyguard remains the security boundary. */
 class LockActivity : Activity() {
     private var downY = 0f
-    private lateinit var ripple: Ripple
+    private lateinit var notificationText: TextView
+    private var torchOn = false
+    private var cameraId: String? = null
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
         if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true)
         else window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         val dp = resources.displayMetrics.density
+        fun d(v: Int) = (v * dp).toInt()
+        fun label(value: String, size: Float) = TextView(this).apply {
+            text = value; textSize = size; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setShadowLayer(9f, 0f, 2f, 0xAA000000.toInt())
+        }
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF14203A.toInt()) }
         val wall = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         root.addView(wall, -1, -1)
-        try {
-            getSharedPreferences("glass", MODE_PRIVATE).getString("wall", null)?.let { wall.setImageURI(Uri.parse(it)) }
-        } catch (e: Exception) { }
+        try { getSharedPreferences("glass", MODE_PRIVATE).getString("wall", null)?.let { wall.setImageURI(Uri.parse(it)) } } catch (_: Exception) {}
 
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, (90 * dp).toInt(), 0, (40 * dp).toInt()) }
-        fun text(v: TextView, size: Float) = v.apply {
-            textSize = size; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setShadowLayer(10f, 0f, 3f, 0x99000000.toInt())
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(d(22), d(48), d(22), d(18))
         }
-        page.addView(text(TextClock(this).apply { format12Hour = "EEEE, d MMMM"; format24Hour = "EEEE, d MMMM" }, 20f), -1, -2)
-        page.addView(text(TextClock(this).apply {
-            format12Hour = "h:mm"; format24Hour = "HH:mm"; typeface = Typeface.DEFAULT_BOLD
-        }, 110f), -1, -2)
-        val pct = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_LEVEL, 0)
-        page.addView(text(TextView(this).apply { this.text = "$pct%" }, 16f), -1, -2)
+        page.addView(label("MONDAY", 13f).apply { alpha = .8f }, -1, d(22))
+        page.addView(label(TextClock(this).apply {
+            format12Hour = "EEEE, d MMMM"; format24Hour = "EEEE, d MMMM"
+        }.text?.toString() ?: "", 18f), -1, d(30))
+        page.addView(label("", 1f).apply {
+            text = ""; addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> }
+        }, 0, 0)
+        val clock = TextClock(this).apply {
+            format12Hour = "h:mm"; format24Hour = "HH:mm"; textSize = 100f
+            typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+            gravity = Gravity.CENTER; setTextColor(Color.WHITE); setShadowLayer(16f, 0f, 4f, 0xCC000000.toInt())
+        }
+        page.addView(clock, -1, d(130))
+        val pct = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) ?: 0
+        page.addView(label("◉  $pct% battery", 14f), -1, d(26))
+
+        val notice = Glass(this, d(24).toFloat()).apply { setPadding(d(16), d(12), d(16), d(12)) }
+        val noticeColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        noticeColumn.addView(label("NOTIFICATIONS", 11f).apply { gravity = Gravity.START; alpha = .8f })
+        notificationText = label("Your notifications will appear here", 14f).apply {
+            gravity = Gravity.START; maxLines = 2; setPadding(0, d(8), 0, 0)
+        }
+        noticeColumn.addView(notificationText, -1, -2)
+        notice.addView(noticeColumn)
+        page.addView(notice, LinearLayout.LayoutParams(-1, d(82)).apply { topMargin = d(18) })
+
         page.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
-        val hint = Glass(this, 30 * dp)
-        hint.addView(text(TextView(this).apply { this.text = "Swipe up to unlock"; setPadding(0, (16 * dp).toInt(), 0, (16 * dp).toInt()) }, 16f), -1, -2)
-        page.addView(hint, LinearLayout.LayoutParams(-1, -2).apply { setMargins((40 * dp).toInt(), 0, (40 * dp).toInt(), 0) })
+        val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fun shortcut(icon: String, title: String, action: () -> Unit) {
+            val card = Glass(this, d(28).toFloat()).apply {
+                isClickable = true; isFocusable = true; setPadding(d(22), d(12), d(22), d(10))
+                setOnClickListener { action() }
+            }
+            val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+            c.addView(label(icon, 25f), d(54), d(34))
+            c.addView(label(title, 11f), -1, d(20))
+            card.addView(c)
+            shortcuts.addView(card, LinearLayout.LayoutParams(0, d(76), 1f).apply { marginStart = d(8); marginEnd = d(8) })
+        }
+        shortcut("●", "Torch") { toggleTorch() }
+        shortcut("◉", "Camera") {
+            try { startActivity(Intent("android.media.action.STILL_IMAGE_CAMERA").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+        }
+        page.addView(shortcuts, LinearLayout.LayoutParams(-1, d(78)).apply { bottomMargin = d(12) })
+
+        // Visual keypad only: these keys do not read, store, or submit a PIN.
+        val keypad = Glass(this, d(26).toFloat()).apply { setPadding(d(10), d(8), d(10), d(8)) }
+        val grid = GridLayout(this).apply { columnCount = 3; rowCount = 4 }
+        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "●", "0", "⌫")
+        keys.forEach { key ->
+            val cell = TextView(this).apply {
+                text = key; textSize = 22f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0x22FFFFFF); cornerRadius = d(18).toFloat()
+                    setStroke(d(1), 0x66FFFFFF)
+                }
+                isClickable = false
+            }
+            grid.addView(cell, GridLayout.LayoutParams().apply {
+                width = 0; height = d(42); columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                setMargins(d(4), d(3), d(4), d(3))
+            })
+        }
+        keypad.addView(grid, -1, -2)
+        page.addView(keypad, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = d(10) })
+        page.addView(label("Swipe up to unlock", 13f).apply { alpha = .85f }, -1, d(30))
         root.addView(page, -1, -1)
         setContentView(root)
-        ripple = Ripple.on(this)
+        try {
+            val cm = getSystemService(CAMERA_SERVICE) as CameraManager
+            cameraId = cm.cameraIdList.firstOrNull { id -> cm.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+        } catch (_: Exception) {}
+    }
+
+    private fun toggleTorch() {
+        val id = cameraId ?: run { Toast.makeText(this, "Torch unavailable", Toast.LENGTH_SHORT).show(); return }
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 41); return
+        }
+        try {
+            torchOn = !torchOn
+            (getSystemService(CAMERA_SERVICE) as CameraManager).setTorchMode(id, torchOn)
+        } catch (_: Exception) {
+            torchOn = false
+            Toast.makeText(this, "Could not switch torch", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == 41 && results.firstOrNull() == PackageManager.PERMISSION_GRANTED) toggleTorch()
     }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (e.action == MotionEvent.ACTION_DOWN) {
-            downY = e.rawY
-            ripple.drop(e.x, e.y)
-            window.decorView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        }
+        if (e.action == MotionEvent.ACTION_DOWN) downY = e.rawY
         if (e.action == MotionEvent.ACTION_UP && downY - e.rawY > 150 * resources.displayMetrics.density) {
             if (Build.VERSION.SDK_INT >= 26) getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, null)
             finish()
+            return true
         }
-        return true
+        return super.dispatchTouchEvent(e)
+    }
+
+    override fun onDestroy() {
+        if (torchOn) try { cameraId?.let { (getSystemService(CAMERA_SERVICE) as CameraManager).setTorchMode(it, false) } } catch (_: Exception) {}
+        super.onDestroy()
     }
 }
