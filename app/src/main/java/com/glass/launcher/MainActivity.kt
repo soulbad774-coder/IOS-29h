@@ -19,7 +19,6 @@ class MainActivity : Activity() {
 
     private val prefs by lazy { getSharedPreferences("glass", MODE_PRIVATE) }
     private lateinit var root: FrameLayout
-    private var ripple: Ripple? = null
     private lateinit var wall: ImageView
     private lateinit var clock: TextClock
     private lateinit var date: TextClock
@@ -170,7 +169,6 @@ class MainActivity : Activity() {
         island.visibility = View.GONE
 
         setContentView(root)
-        ripple = Ripple.on(this)
         styleClock()
         root.post { loadWallpaper() }
 
@@ -196,11 +194,6 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Controls on", Toast.LENGTH_SHORT).show()
             }
         }
-    }
-
-    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (e.action == MotionEvent.ACTION_DOWN) ripple?.drop(e.x, e.y)
-        return super.dispatchTouchEvent(e)
     }
 
     override fun onDestroy() { unregisterReceiver(power); unregisterReceiver(mediaEvents); super.onDestroy() }
