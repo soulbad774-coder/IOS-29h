@@ -11,6 +11,8 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
 import android.view.*
+import android.view.animation.*
+import android.app.ActivityOptions
 import android.widget.*
 
 class MainActivity : Activity() {
@@ -222,6 +224,15 @@ class MainActivity : Activity() {
             .filter { it.activityInfo.packageName != packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
         grid.adapter = Apps()
+        // Staggered spring-like entrance for the app drawer grid.
+        val entrance = AnimationSet(true).apply {
+            addAnimation(AlphaAnimation(0f, 1f).apply { duration = 260 })
+            addAnimation(ScaleAnimation(.88f, 1f, .88f, 1f,
+                Animation.RELATIVE_TO_SELF, .5f, Animation.RELATIVE_TO_SELF, .5f).apply { duration = 360 })
+            interpolator = OvershootInterpolator(0.7f)
+        }
+        grid.layoutAnimation = GridLayoutAnimationController(entrance, .055f, .9f)
+        grid.scheduleLayoutAnimation()
     }
 
     @Deprecated("Deprecated in Java")
@@ -330,11 +341,22 @@ class MainActivity : Activity() {
                 text = app.loadLabel(packageManager); textSize = 11f; maxLines = 1
                 setTextColor(Color.WHITE); gravity = Gravity.CENTER; setShadowLayer(6f, 0f, 1f, Color.BLACK)
             }, -1, -2)
-            cell.setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            cell.setOnClickListener { tapped ->
+                tapped.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                tapped.animate().scaleX(.91f).scaleY(.91f).setDuration(75).withEndAction {
+                    tapped.animate().scaleX(1f).scaleY(1f)
+                        .setInterpolator(OvershootInterpolator(2.2f)).setDuration(190).start()
+                }.start()
+                val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                     .setClassName(app.activityInfo.packageName, app.activityInfo.name)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    val options = ActivityOptions.makeScaleUpAnimation(
+                        tapped, 0, 0, tapped.width.coerceAtLeast(1), tapped.height.coerceAtLeast(1))
+                    startActivity(launch, options.toBundle())
+                } catch (_: Exception) {
+                    startActivity(launch)
+                }
             }
             return cell
         }
