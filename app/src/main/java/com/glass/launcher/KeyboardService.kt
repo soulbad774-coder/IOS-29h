@@ -14,7 +14,26 @@ class KeyboardService : InputMethodService() {
     private val liquid = Liquid()
     private val sensors by lazy { getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager }
     private lateinit var board: LinearLayout
+    private var enterLabel = "↵"
     private val dp by lazy { resources.displayMetrics.density }
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        enterLabel = when (attribute?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)) {
+            EditorInfo.IME_ACTION_GO -> "Go"
+            EditorInfo.IME_ACTION_SEARCH -> "⌕"
+            EditorInfo.IME_ACTION_SEND -> "Send"
+            EditorInfo.IME_ACTION_NEXT -> "Next"
+            EditorInfo.IME_ACTION_DONE -> "Done"
+            EditorInfo.IME_ACTION_PREVIOUS -> "Prev"
+            else -> "↵"
+        }
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        if (::board.isInitialized) build()
+    }
 
     override fun onCreateInputView(): View {
         board = LinearLayout(this).apply {
@@ -64,7 +83,7 @@ class KeyboardService : InputMethodService() {
         key(last, ",", 1f) { currentInputConnection?.commitText(",", 1) }
         key(last, "space", 5f) { currentInputConnection?.commitText(" ", 1) }
         key(last, ".", 1f) { currentInputConnection?.commitText(".", 1) }
-        key(last, "⏎", 1.5f) { if (!sendDefaultEditorAction(true)) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) }
+        key(last, enterLabel, 1.5f) { if (!sendDefaultEditorAction(true)) sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER) }
     }
 
     private fun row() = LinearLayout(this).also {
@@ -75,7 +94,9 @@ class KeyboardService : InputMethodService() {
     private fun key(row: LinearLayout, label: String, weight: Float, action: () -> Unit) {
         val glass = Glass(this, 12 * dp)
         val view = TextView(this).apply {
-            text = label; textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            text = label; textSize = if (label.length > 3) 14f else 20f
+            setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            contentDescription = when (label) { "⌫" -> "Delete"; "⇧" -> "Shift"; "space" -> "Space"; "⏎", "↵" -> "Enter"; else -> label }
             setShadowLayer(4f, 0f, 1f, Color.BLACK)
             setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -85,6 +106,8 @@ class KeyboardService : InputMethodService() {
                 liquid.splash()
                 action()
             }
+            isFocusable = true
+            isClickable = true
         }
         glass.addView(view, FrameLayout.LayoutParams(-1, -1))
         row.addView(glass, LinearLayout.LayoutParams(0, -1, weight).apply {
