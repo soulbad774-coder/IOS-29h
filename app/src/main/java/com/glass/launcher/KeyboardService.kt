@@ -1,7 +1,6 @@
 package com.glass.launcher
 
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.view.*
 import android.view.animation.OvershootInterpolator
@@ -74,19 +73,22 @@ class KeyboardService : InputMethodService() {
     }
 
     private fun key(row: LinearLayout, label: String, weight: Float, action: () -> Unit) {
+        val glass = Glass(this, 12 * dp)
         val view = TextView(this).apply {
             text = label; textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x66FFFFFF, 0x1AFFFFFF)).apply { cornerRadius = 12 * dp; setStroke(2, 0x99FFFFFF.toInt()) }
             setShadowLayer(4f, 0f, 1f, Color.BLACK)
             setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                it.scaleX = 1.25f; it.scaleY = .8f
-                it.animate().scaleX(1f).scaleY(1f).setDuration(300).setInterpolator(OvershootInterpolator(4f)).start()
+                it.scaleX = 1.12f; it.scaleY = .9f
+                it.animate().scaleX(1f).scaleY(1f).setDuration(300)
+                    .setInterpolator(OvershootInterpolator(2.5f)).start()
                 liquid.splash()
                 action()
             }
         }
-        row.addView(view, LinearLayout.LayoutParams(0, -1, weight).apply { setMargins((2 * dp).toInt(), (4 * dp).toInt(), (2 * dp).toInt(), (4 * dp).toInt()) })
+        glass.addView(view, FrameLayout.LayoutParams(-1, -1))
+        row.addView(glass, LinearLayout.LayoutParams(0, -1, weight).apply {
+            setMargins((2 * dp).toInt(), (4 * dp).toInt(), (2 * dp).toInt(), (4 * dp).toInt())
+        })
     }
 }
