@@ -466,7 +466,7 @@ class MainActivity : Activity() {
                     val selectedLevel = levels.indices.minByOrNull { kotlin.math.abs(levels[it] - prefs.getInt("level", 40)) } ?: 2
                     action("Glass opacity", names[selectedLevel]) {
                         val next = (selectedLevel + 1) % levels.size
-                        Backdrop.level = levels[next]; save("level", levels[next]); redraw(root); renderTab(tab)
+                        Backdrop.level = levels[next]; save("level", levels[next]); redraw(this@MainActivity.root); renderTab(tab)
                     }
                     action("Home wallpaper", "Choose image") {
                         dialog.dismiss()
