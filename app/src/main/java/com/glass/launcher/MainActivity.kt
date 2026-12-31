@@ -72,7 +72,7 @@ class MainActivity : Activity() {
         wall = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         root.addView(wall, -1, -1)
 
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(70), px(16), px(12)) }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), px(48), px(12), px(10)) }
         root.addView(page, -1, -1)
 
         date = TextClock(this).apply {
@@ -80,7 +80,7 @@ class MainActivity : Activity() {
             textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
         }
         clock = TextClock(this).apply {
-            format12Hour = "h:mm"; format24Hour = "HH:mm"
+            format12Hour = "h\nmm"; format24Hour = "HH\nmm"
             gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif", Typeface.BOLD); includeFontPadding = false
             setShadowLayer(12f, 0f, 4f, 0x66000000)
             setOnClickListener { GlassFeedback.tap(this@MainActivity, it); save("color", (prefs.getInt("color", 0) + 1) % colors.size); styleClock() }
@@ -91,9 +91,7 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@MainActivity, ChargingActivity::class.java)) }
         }
         // Two-line transparent 3D glass clock: date above, oversized time below.
-        val clockPanel = Glass(this, 30 * dp).apply {
-            setPadding(px(12), px(12), px(12), px(14))
-        }
+        val clockPanel = FrameLayout(this).apply { setPadding(px(8), px(2), px(8), px(2)) }
         clockStack = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -104,7 +102,7 @@ class MainActivity : Activity() {
             setShadowLayer(8f, 0f, 2f, 0x99000000.toInt())
         }
         clock.apply {
-            textSize = 92f
+            textSize = 106f
             typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
             setShadowLayer(18f, 0f, 6f, 0xCC000000.toInt())
             letterSpacing = -0.045f
@@ -114,8 +112,8 @@ class MainActivity : Activity() {
             topMargin = px(-2)
         })
         clockPanel.addView(clockStack, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
-        page.addView(clockPanel, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = px(8)
+        page.addView(clockPanel, LinearLayout.LayoutParams(-1, px(230)).apply {
+            bottomMargin = px(0)
         })
         page.addView(battery, -1, -2)
 
@@ -135,9 +133,8 @@ class MainActivity : Activity() {
             }
         }
         defaultLauncher.addView(defaultAction, -1, -2)
-        page.addView(defaultLauncher, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = px(14)
-        })
+        defaultLauncher.visibility = View.GONE
+        page.addView(defaultLauncher, LinearLayout.LayoutParams(-1, -2))
 
         grid = GridView(this).apply {
             numColumns = 4; verticalSpacing = px(16); selector = GradientDrawable()
@@ -147,12 +144,10 @@ class MainActivity : Activity() {
                 override fun onScroll(v: AbsListView, a: Int, b: Int, c: Int) = redraw(v)
             })
         }
-        val drawer = Glass(this, 26 * dp).apply {
-            setPadding(px(6), px(8), px(6), px(8))
-        }
+        val drawer = FrameLayout(this).apply { setPadding(px(2), px(4), px(2), px(4)) }
         drawer.addView(grid, FrameLayout.LayoutParams(-1, -1))
         page.addView(drawer, LinearLayout.LayoutParams(-1, 0, 1f).apply {
-            topMargin = px(18); bottomMargin = px(12)
+            topMargin = px(2); bottomMargin = px(8)
         })
 
         val dock = Glass(this, 28 * dp)
@@ -271,7 +266,7 @@ class MainActivity : Activity() {
         allApps = packageManager.queryIntentActivities(q, 0)
             .filter { it.activityInfo.packageName != packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
-        apps = allApps
+        apps = allApps.take(8)
         grid.adapter = Apps()
         // Staggered spring-like entrance for the app drawer grid.
         val entrance = AnimationSet(true).apply {
@@ -315,7 +310,7 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
         dialog.setOnDismissListener {
-            apps = allApps
+            apps = allApps.take(8)
             grid.adapter = Apps()
         }
         dialog.show()
@@ -343,7 +338,7 @@ class MainActivity : Activity() {
     private fun applyHomeStyle() {
         val style = prefs.getInt("homeStyle", 0).coerceIn(0, homeStyles.lastIndex)
         val columns = intArrayOf(4, 5, 3, 4, 5, 3, 4, 4)[style]
-        val sizes = floatArrayOf(92f, 68f, 132f, 84f, 76f, 108f, 88f, 100f)
+        val sizes = floatArrayOf(106f, 82f, 132f, 96f, 88f, 112f, 94f, 108f)
         grid.numColumns = columns
         grid.verticalSpacing = px(intArrayOf(16, 8, 22, 18, 6, 26, 14, 18)[style])
         val twoLines = prefs.getBoolean("twoLines", true)
@@ -355,8 +350,8 @@ class MainActivity : Activity() {
         clock.typeface = Typeface.create(fonts[prefs.getInt("clockFont", 0).coerceIn(0, fonts.lastIndex)], Typeface.NORMAL)
         val align = when (prefs.getInt("clockAlign", 0).mod(3)) { 1 -> Gravity.START; 2 -> Gravity.END; else -> Gravity.CENTER }
         clock.gravity = align; date.gravity = align; clockStack.gravity = align
-        clock.format12Hour = if (prefs.getBoolean("twentyFour", false)) "HH:mm" else "h:mm"
-        clock.format24Hour = "HH:mm"
+        clock.format12Hour = if (prefs.getBoolean("twentyFour", false)) "HH\nmm" else "h\nmm"
+        clock.format24Hour = "HH\nmm"
         clock.paint.shader = LinearGradient(0f, 0f, 0f, clockSize * resources.displayMetrics.scaledDensity,
             colors[(prefs.getInt("color", 0) + style) % colors.size], null, Shader.TileMode.MIRROR)
         clock.invalidate()
