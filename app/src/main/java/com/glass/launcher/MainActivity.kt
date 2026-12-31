@@ -162,34 +162,50 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        fun dockItem(symbol: String, title: String, action: () -> Unit) {
+        fun dockItem(title: String, symbol: String, target: Intent?, action: () -> Unit = {}) {
+            val resolved = target?.let { packageManager.resolveActivity(it, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) }
+            val icon = try { resolved?.loadIcon(packageManager) } catch (_: Exception) { null }
             val tile = Glass(this, 18 * dp).apply {
                 isClickable = true
                 isFocusable = true
-                setPadding(px(4), px(5), px(4), px(4))
-                setOnClickListener { GlassFeedback.tap(this@MainActivity, it); action() }
+                setPadding(px(4), px(4), px(4), px(4))
+                setOnClickListener {
+                    GlassFeedback.tap(this@MainActivity, it)
+                    if (target != null && resolved != null) {
+                        try { startActivity(target) } catch (_: Exception) { action() }
+                    } else action()
+                }
             }
             val content = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
             }
+            content.addView(ImageView(this).apply {
+                if (icon != null) setImageDrawable(icon)
+                else {
+                    setImageDrawable(android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(0x44FFFFFF)
+                        setStroke(px(1), 0x99FFFFFF.toInt())
+                    })
+                    contentDescription = symbol
+                }
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, px(36), px(36))
             content.addView(TextView(this).apply {
-                text = symbol; textSize = 23f; gravity = Gravity.CENTER
-                setTextColor(Color.WHITE); setShadowLayer(8f, 0f, 2f, 0xAAFFFFFF.toInt())
-            }, -1, px(30))
-            content.addView(TextView(this).apply {
-                text = title; textSize = 9f; gravity = Gravity.CENTER
+                text = title; textSize = 8f; gravity = Gravity.CENTER
                 setTextColor(Color.WHITE); maxLines = 1
-            }, -1, px(15))
+            }, -1, px(13))
             tile.addView(content, FrameLayout.LayoutParams(-1, -1))
             dockRow.addView(tile, LinearLayout.LayoutParams(0, px(58), 1f).apply {
-                setMargins(px(4), 0, px(4), 0)
+                setMargins(px(3), 0, px(3), 0)
             })
         }
-        dockItem("▦", "Apps") { openAppDrawer() }
-        dockItem("⌕", "Search") { openAppSearch() }
-        dockItem("◈", "Glass") { openGlassSettings() }
-        dockItem("◷", "Clock") { openClockSettings() }
+        dockItem("Phone", "☎", Intent(Intent.ACTION_DIAL))
+        dockItem("Messages", "✉", Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")))
+        dockItem("Camera", "◎", Intent("android.media.action.IMAGE_CAPTURE"))
+        dockItem("Browser", "◎", Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")))
+        dockItem("Apps", "▦", null) { openAppDrawer() }
         dock.addView(dockRow, FrameLayout.LayoutParams(-1, -2))
         page.addView(dock, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = px(4)
