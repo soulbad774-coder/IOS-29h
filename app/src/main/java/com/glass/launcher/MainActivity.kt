@@ -156,7 +156,7 @@ class MainActivity : Activity() {
         })
 
         val dock = Glass(this, 30 * dp).apply {
-            setPadding(px(8), px(8), px(8), px(8))
+            setPadding(px(10), px(10), px(10), px(10))
         }
         val dockRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -180,25 +180,23 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
             }
+            content.contentDescription = title
             content.addView(ImageView(this).apply {
                 if (icon != null) setImageDrawable(icon)
                 else {
                     setImageDrawable(android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setColor(0x44FFFFFF)
-                        setStroke(px(1), 0x99FFFFFF.toInt())
+                        setColor(0x55FFFFFF)
+                        setStroke(px(1), 0xCCFFFFFF.toInt())
                     })
                     contentDescription = symbol
                 }
                 scaleType = ImageView.ScaleType.FIT_CENTER
-            }, px(36), px(36))
-            content.addView(TextView(this).apply {
-                text = title; textSize = 8f; gravity = Gravity.CENTER
-                setTextColor(Color.WHITE); maxLines = 1
-            }, -1, px(13))
+            }, px(40), px(40))
+            tile.contentDescription = title
             tile.addView(content, FrameLayout.LayoutParams(-1, -1))
-            dockRow.addView(tile, LinearLayout.LayoutParams(0, px(58), 1f).apply {
-                setMargins(px(3), 0, px(3), 0)
+            dockRow.addView(tile, LinearLayout.LayoutParams(0, px(62), 1f).apply {
+                setMargins(px(4), 0, px(4), 0)
             })
         }
         dockItem("Phone", "☎", Intent(Intent.ACTION_DIAL))
@@ -390,7 +388,7 @@ class MainActivity : Activity() {
         battery.visibility = if (style == 1 || style == 4) View.GONE else View.VISIBLE
         val clockSize = (sizes[style] + intArrayOf(0, -12, 0, 12)[prefs.getInt("clockSize", 0).coerceIn(0, 3)]).coerceIn(48f, 150f)
         clock.textSize = clockSize
-        val fonts = arrayOf("sans-serif-black", "sans-serif-thin", "serif", "monospace")
+        val fonts = arrayOf("sans-serif-thin", "sans-serif", "serif", "monospace")
         clock.typeface = Typeface.create(fonts[prefs.getInt("clockFont", 0).coerceIn(0, fonts.lastIndex)], Typeface.NORMAL)
         val align = when (prefs.getInt("clockAlign", 0).mod(3)) { 1 -> Gravity.START; 2 -> Gravity.END; else -> Gravity.CENTER }
         clock.gravity = align; date.gravity = align; clockStack.gravity = align
