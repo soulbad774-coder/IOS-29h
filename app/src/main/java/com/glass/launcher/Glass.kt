@@ -51,6 +51,12 @@ object GlassMotion : SensorEventListener {
  * chromatic edge separation and tilt-driven specular light. Android 12 and
  * older use the pre-blurred wallpaper plus layered glass highlights.
  */
+/** Shared blurred wallpaper and transparency level used by the launcher and glass surfaces. */
+object Backdrop {
+    @Volatile var blurred: Bitmap? = null
+    @Volatile var level: Int = 40
+}
+
 class Glass(c: Context, private val radius: Float) : FrameLayout(c) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
