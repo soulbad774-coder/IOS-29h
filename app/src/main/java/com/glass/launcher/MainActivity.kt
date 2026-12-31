@@ -82,7 +82,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif", Typeface.BOLD); includeFontPadding = false
             setShadowLayer(12f, 0f, 4f, 0x66000000)
             setOnClickListener { save("color", (prefs.getInt("color", 0) + 1) % colors.size); styleClock() }
-            setOnLongClickListener { save("layout", (prefs.getInt("layout", 0) + 1) % 3); styleClock(); true }
+            setOnLongClickListener { cycleHomeStyle(); true }
         }
         battery = TextView(this).apply { setTextColor(Color.WHITE); gravity = Gravity.CENTER }
         page.addView(date, -1, -2)
@@ -245,13 +245,32 @@ class MainActivity : Activity() {
         if (v is ViewGroup) for (i in 0 until v.childCount) redraw(v.getChildAt(i))
     }
 
-    private fun styleClock() {
-        val size = floatArrayOf(96f, 72f, 120f)[prefs.getInt("layout", 0)]
-        clock.textSize = size
-        clock.paint.shader = LinearGradient(0f, 0f, 0f, size * resources.displayMetrics.scaledDensity,
-            colors[prefs.getInt("color", 0)], null, Shader.TileMode.MIRROR)
-        clock.invalidate()
+    private val homeStyles = arrayOf("Classic", "Minimal", "Big Clock", "Glass Widgets", "Compact", "Spacious", "Focus", "Neon")
+
+    /** Long-press the clock to cycle through eight saved home-screen layouts. */
+    private fun cycleHomeStyle() {
+        val next = (prefs.getInt("homeStyle", 0) + 1) % homeStyles.size
+        prefs.edit().putInt("homeStyle", next).apply()
+        applyHomeStyle()
+        Toast.makeText(this, "Home style: " + homeStyles[next], Toast.LENGTH_SHORT).show()
     }
+
+    private fun applyHomeStyle() {
+        val style = prefs.getInt("homeStyle", 0).coerceIn(0, homeStyles.lastIndex)
+        val columns = intArrayOf(4, 5, 3, 4, 5, 3, 4, 4)[style]
+        val sizes = floatArrayOf(96f, 68f, 132f, 84f, 76f, 108f, 88f, 100f)
+        grid.numColumns = columns
+        grid.verticalSpacing = px(intArrayOf(16, 8, 22, 18, 6, 26, 14, 18)[style])
+        date.visibility = if (style == 1 || style == 6) View.GONE else View.VISIBLE
+        battery.visibility = if (style == 1 || style == 4) View.GONE else View.VISIBLE
+        clock.textSize = sizes[style]
+        clock.paint.shader = LinearGradient(0f, 0f, 0f, sizes[style] * resources.displayMetrics.scaledDensity,
+            colors[(prefs.getInt("color", 0) + style) % colors.size], null, Shader.TileMode.MIRROR)
+        clock.invalidate()
+        grid.requestLayout()
+    }
+
+    private fun styleClock() { applyHomeStyle() }
 
     private fun alert(msg: String, tone: Int?) {
         island.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
