@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var island: TextView
     private lateinit var grid: GridView
     private var apps = listOf<android.content.pm.ResolveInfo>()
+    private var allApps = listOf<android.content.pm.ResolveInfo>()
     private var batteryText = ""
 
     private val colors = listOf(
@@ -146,7 +147,13 @@ class MainActivity : Activity() {
                 override fun onScroll(v: AbsListView, a: Int, b: Int, c: Int) = redraw(v)
             })
         }
-        page.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = px(24); bottomMargin = px(12) })
+        val drawer = Glass(this, 26 * dp).apply {
+            setPadding(px(6), px(8), px(6), px(8))
+        }
+        drawer.addView(grid, FrameLayout.LayoutParams(-1, -1))
+        page.addView(drawer, LinearLayout.LayoutParams(-1, 0, 1f).apply {
+            topMargin = px(18); bottomMargin = px(12)
+        })
 
         val dock = Glass(this, 28 * dp)
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(10), px(16), px(10)) }
@@ -166,6 +173,10 @@ class MainActivity : Activity() {
         }
         row.addView(slider, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(pick)
+        row.addView(TextView(this).apply {
+            text = "Search"; setTextColor(Color.WHITE); setPadding(px(8), px(8), 0, px(8))
+            setOnClickListener { openAppSearch() }
+        })
         row.addView(TextView(this).apply {
             text = "Glass"; setTextColor(Color.WHITE); setPadding(px(8), px(8), 0, px(8))
             setOnClickListener { openGlassSettings() }
@@ -257,9 +268,10 @@ class MainActivity : Activity() {
         super.onResume()
         island.visibility = View.GONE
         val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        apps = packageManager.queryIntentActivities(q, 0)
+        allApps = packageManager.queryIntentActivities(q, 0)
             .filter { it.activityInfo.packageName != packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+        apps = allApps
         grid.adapter = Apps()
         // Staggered spring-like entrance for the app drawer grid.
         val entrance = AnimationSet(true).apply {
@@ -274,6 +286,42 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {}
+
+    /** Search installed launcher apps without changing the normal app-grid launch path. */
+    private fun openAppSearch() {
+        val field = EditText(this).apply {
+            hint = "Search apps"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(0x99FFFFFF.toInt())
+            setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_search, 0, 0, 0)
+            setPadding(px(14), px(12), px(14), px(12))
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Find an app")
+            .setView(field)
+            .setNegativeButton("Close", null)
+            .create()
+        field.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val query = s?.toString()?.trim()?.lowercase().orEmpty()
+                apps = if (query.isEmpty()) allApps else allApps.filter {
+                    it.loadLabel(packageManager).toString().lowercase().contains(query)
+                }
+                grid.adapter = Apps()
+                if (apps.isEmpty()) Toast.makeText(this@MainActivity, "No matching apps", Toast.LENGTH_SHORT).show()
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        dialog.setOnDismissListener {
+            apps = allApps
+            grid.adapter = Apps()
+        }
+        dialog.show()
+        field.requestFocus()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+    }
 
     private fun save(k: String, v: Int) = prefs.edit().putInt(k, v).apply()
 
