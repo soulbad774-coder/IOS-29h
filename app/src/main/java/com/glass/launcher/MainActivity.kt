@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var wall: ImageView
     private lateinit var clock: TextClock
+    private lateinit var minuteClock: TextClock
     private lateinit var clockStack: LinearLayout
     private lateinit var date: TextClock
     private lateinit var battery: TextView
@@ -80,14 +81,26 @@ class MainActivity : Activity() {
             textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
         }
         clock = TextClock(this).apply {
-            format12Hour = "h\nmm"; format24Hour = "HH\nmm"
+            format12Hour = "h"; format24Hour = "HH"
             gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif", Typeface.BOLD); includeFontPadding = false
             setShadowLayer(12f, 0f, 4f, 0x66000000)
             setOnClickListener { GlassFeedback.tap(this@MainActivity, it); save("color", (prefs.getInt("color", 0) + 1) % colors.size); styleClock() }
             setOnLongClickListener { cycleHomeStyle(); true }
         }
+        minuteClock = TextClock(this).apply {
+            format12Hour = "mm"; format24Hour = "mm"
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+            setTextColor(0xEFFFFFFF.toInt())
+            setShadowLayer(12f, 0f, 4f, 0x66000000)
+            letterSpacing = -0.035f
+        }
         battery = TextView(this).apply {
             setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            textSize = 13f
+            setShadowLayer(5f, 0f, 1f, 0x99000000.toInt())
+            setPadding(0, px(2), 0, 0)
             setOnClickListener { startActivity(Intent(this@MainActivity, ChargingActivity::class.java)) }
         }
         // Two-line transparent 3D glass clock: date above, oversized time below.
@@ -102,17 +115,19 @@ class MainActivity : Activity() {
             setShadowLayer(8f, 0f, 2f, 0x99000000.toInt())
         }
         clock.apply {
-            textSize = 106f
-            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
-            setShadowLayer(18f, 0f, 6f, 0xCC000000.toInt())
-            letterSpacing = -0.045f
+            textSize = 88f
+            typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+            setTextColor(0xEFFFFFFF.toInt())
+            setShadowLayer(14f, 0f, 4f, 0x77000000)
+            letterSpacing = -0.035f
         }
         clockStack.addView(date, LinearLayout.LayoutParams(-1, -2))
-        clockStack.addView(clock, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = px(-2)
+        clockStack.addView(clock, LinearLayout.LayoutParams(-1, px(92)))
+        clockStack.addView(minuteClock, LinearLayout.LayoutParams(-1, px(92)).apply {
+            topMargin = px(-15)
         })
         clockPanel.addView(clockStack, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
-        page.addView(clockPanel, LinearLayout.LayoutParams(-1, px(230)).apply {
+        page.addView(clockPanel, LinearLayout.LayoutParams(-1, px(214)).apply {
             bottomMargin = px(0)
         })
         page.addView(battery, -1, -2)
@@ -155,8 +170,8 @@ class MainActivity : Activity() {
             topMargin = px(8); bottomMargin = px(8)
         })
 
-        val dock = Glass(this, 30 * dp).apply {
-            setPadding(px(10), px(10), px(10), px(10))
+        val dock = Glass(this, 28 * dp, 112).apply {
+            setPadding(px(7), px(5), px(7), px(5))
         }
         val dockRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -165,7 +180,7 @@ class MainActivity : Activity() {
         fun dockItem(title: String, symbol: String, target: Intent?, action: () -> Unit = {}) {
             val resolved = target?.let { packageManager.resolveActivity(it, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) }
             val icon = try { resolved?.loadIcon(packageManager) } catch (_: Exception) { null }
-            val tile = Glass(this, 18 * dp).apply {
+            val tile = Glass(this, 17 * dp, 118).apply {
                 isClickable = true
                 isFocusable = true
                 setPadding(px(4), px(4), px(4), px(4))
@@ -192,11 +207,11 @@ class MainActivity : Activity() {
                     contentDescription = symbol
                 }
                 scaleType = ImageView.ScaleType.FIT_CENTER
-            }, px(40), px(40))
+            }, px(34), px(34))
             tile.contentDescription = title
             tile.addView(content, FrameLayout.LayoutParams(-1, -1))
-            dockRow.addView(tile, LinearLayout.LayoutParams(0, px(62), 1f).apply {
-                setMargins(px(4), 0, px(4), 0)
+            dockRow.addView(tile, LinearLayout.LayoutParams(0, px(48), 1f).apply {
+                setMargins(px(3), 0, px(3), 0)
             })
         }
         dockItem("Phone", "☎", Intent(Intent.ACTION_DIAL))
@@ -392,11 +407,17 @@ class MainActivity : Activity() {
         clock.typeface = Typeface.create(fonts[prefs.getInt("clockFont", 0).coerceIn(0, fonts.lastIndex)], Typeface.NORMAL)
         val align = when (prefs.getInt("clockAlign", 0).mod(3)) { 1 -> Gravity.START; 2 -> Gravity.END; else -> Gravity.CENTER }
         clock.gravity = align; date.gravity = align; clockStack.gravity = align
-        clock.format12Hour = if (prefs.getBoolean("twentyFour", false)) "HH\nmm" else "h\nmm"
-        clock.format24Hour = "HH\nmm"
-        clock.paint.shader = LinearGradient(0f, 0f, 0f, clockSize * resources.displayMetrics.scaledDensity,
+        clock.format12Hour = if (prefs.getBoolean("twentyFour", false)) "HH" else "h"
+        clock.format24Hour = "HH"
+        minuteClock.textSize = clockSize
+        minuteClock.typeface = clock.typeface
+        minuteClock.gravity = align
+        val clockGradient = LinearGradient(0f, 0f, 0f, clockSize * resources.displayMetrics.scaledDensity,
             colors[(prefs.getInt("color", 0) + style) % colors.size], null, Shader.TileMode.MIRROR)
+        clock.paint.shader = clockGradient
+        minuteClock.paint.shader = clockGradient
         clock.invalidate()
+        minuteClock.invalidate()
         grid.requestLayout()
     }
 
@@ -554,8 +575,8 @@ class MainActivity : Activity() {
     private fun updateBatteryDisplay(pct: Int, charging: Boolean) {
         val fill = if (prefs.getBoolean("batteryFill", true)) {
             val blocks = (pct.coerceIn(0, 100) / 10).coerceIn(0, 10)
-            "▰".repeat(blocks) + "▱".repeat(10 - blocks) + "  "
-        } else ""
+            "  " + "━".repeat(blocks) + "╌".repeat(10 - blocks) + "  "
+        } else "  "
         battery.text = (if (charging) "⚡ " else "") + fill + "$pct%"
     }
 
@@ -647,10 +668,14 @@ class MainActivity : Activity() {
         override fun getView(i: Int, old: View?, parent: ViewGroup): View {
             val app = apps[i]
             val cell = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-            val tile = Glass(this@MainActivity, 18 * dp)
-            tile.addView(ImageView(this@MainActivity).apply { setImageDrawable(app.loadIcon(packageManager)) },
-                FrameLayout.LayoutParams(px(46), px(46), Gravity.CENTER))
-            cell.addView(tile, px(64), px(64))
+            val tile = Glass(this@MainActivity, 19 * dp, 142).apply {
+                setPadding(px(4), px(4), px(4), px(4))
+            }
+            tile.addView(ImageView(this@MainActivity).apply {
+                setImageDrawable(app.loadIcon(packageManager))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, FrameLayout.LayoutParams(px(50), px(50), Gravity.CENTER))
+            cell.addView(tile, px(68), px(68))
             cell.addView(TextView(this@MainActivity).apply {
                 text = app.loadLabel(packageManager); textSize = 11f; maxLines = 1
                 setTextColor(Color.WHITE); gravity = Gravity.CENTER; setShadowLayer(6f, 0f, 1f, Color.BLACK)
