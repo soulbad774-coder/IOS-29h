@@ -39,7 +39,11 @@ class Liquid : Drawable(), SensorEventListener {
         val w = b.width().toFloat()
         val h = b.height().toFloat()
         val dp = h / 230
-        canvas.drawColor(0xFF15161C.toInt())
+        paint.shader = LinearGradient(0f, 0f, w, h * .72f,
+            intArrayOf(0xFF101C32.toInt(), 0xFF273A56.toInt(), 0xFF151923.toInt()),
+            floatArrayOf(0f, .52f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
         for (layer in 0..1) {
             path.reset()
             path.moveTo(0f, h)
@@ -51,8 +55,11 @@ class Liquid : Drawable(), SensorEventListener {
             }
             path.lineTo(w, h)
             path.close()
-            paint.color = if (layer == 0) 0x88FFE75A.toInt() else 0xDDF2B705.toInt()
+            paint.shader = if (layer == 0)
+                LinearGradient(0f, h * .46f, 0f, h, 0xCCFFF0A0.toInt(), 0x88D99100.toInt(), Shader.TileMode.CLAMP)
+            else LinearGradient(0f, h * .49f, 0f, h, 0xFFF6D34E.toInt(), 0xFFD18B00.toInt(), Shader.TileMode.CLAMP)
             canvas.drawPath(path, paint)
+            paint.shader = null
         }
         if (dropletLife > .025f) {
             val cx = w * dropletX
