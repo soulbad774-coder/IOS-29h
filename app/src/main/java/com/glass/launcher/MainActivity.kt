@@ -179,7 +179,7 @@ class MainActivity : Activity() {
         registerReceiver(power, f)
         val mediaFilter = IntentFilter("com.glass.launcher.MEDIA_ISLAND")
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(mediaEvents, mediaFilter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(mediaEvents, mediaFilter)
+        else registerReceiver(mediaEvents, mediaFilter)
     }
 
     /** Asks for one missing permission per tap, then starts the service. */
