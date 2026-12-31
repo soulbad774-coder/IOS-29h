@@ -144,12 +144,6 @@ class MainActivity : Activity() {
                 override fun onScroll(v: AbsListView, a: Int, b: Int, c: Int) = redraw(v)
             })
         }
-        val drawer = FrameLayout(this).apply { setPadding(px(2), px(4), px(2), px(4)) }
-        drawer.addView(grid, FrameLayout.LayoutParams(-1, -1))
-        page.addView(drawer, LinearLayout.LayoutParams(-1, 0, 1f).apply {
-            topMargin = px(2); bottomMargin = px(8)
-        })
-
         // Minimal home: two rows of apps, with a compact icon dock below.
         grid.numColumns = 4
         grid.verticalSpacing = px(14)
