@@ -126,9 +126,23 @@ class LockActivity : Activity() {
         }
         pinContent.addView(label("◉", 30f), -1, d(48))
         pinContent.addView(label("Enter password", 15f), -1, d(34))
+        val pinGrid = GridLayout(this).apply { columnCount = 3; rowCount = 4 }
+        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "●", "0", "⌫").forEach { key ->
+            val keyView = label(key, 23f).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0x22FFFFFF); cornerRadius = d(28).toFloat()
+                    setStroke(d(1), 0x88FFFFFF.toInt())
+                }
+            }
+            pinGrid.addView(keyView, GridLayout.LayoutParams().apply {
+                width = 0; height = d(58)
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                setMargins(d(5), d(5), d(5), d(5))
+            })
+        }
         val pinCard = Glass(this, d(30).toFloat()).apply {
             setPadding(d(12), d(14), d(12), d(14))
-            addView(grid, FrameLayout.LayoutParams(-1, -2))
+            addView(pinGrid, FrameLayout.LayoutParams(-1, -2))
         }
         pinContent.addView(pinCard, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = d(20); bottomMargin = d(20)
