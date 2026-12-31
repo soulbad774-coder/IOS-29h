@@ -88,7 +88,7 @@ class KeyboardService : InputMethodService() {
 
     private fun row() = LinearLayout(this).also {
         it.gravity = Gravity.CENTER
-        board.addView(it, -1, (52 * dp).toInt())
+        board.addView(it, -1, (58 * dp).toInt())
     }
 
     private fun key(row: LinearLayout, label: String, weight: Float, action: () -> Unit) {
@@ -96,6 +96,15 @@ class KeyboardService : InputMethodService() {
         val view = TextView(this).apply {
             text = label; textSize = if (label.length > 3) 14f else 20f
             setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            val rowIndex = board.indexOfChild(row)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                if (rowIndex < 2) intArrayOf(0xCC647C9B.toInt(), 0xAA243A58.toInt())
+                else intArrayOf(0xDDF7D77A.toInt(), 0xCCB77916.toInt())
+            ).apply {
+                cornerRadius = 17 * dp
+                setStroke((1 * dp).coerceAtLeast(1f).toInt(), if (rowIndex < 2) 0x99E5F3FF.toInt() else 0xCCFFF0B2.toInt())
+            }
             contentDescription = when (label) { "⌫" -> "Delete"; "⇧" -> "Shift"; "space" -> "Space"; "⏎", "↵" -> "Enter"; else -> label }
             setShadowLayer(4f, 0f, 1f, Color.BLACK)
             setOnClickListener {
