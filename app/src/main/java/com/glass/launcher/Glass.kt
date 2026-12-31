@@ -62,7 +62,7 @@ object Backdrop {
     @Volatile var level: Int = 40
 }
 
-class Glass(c: Context, private val radius: Float) : FrameLayout(c) {
+class Glass(c: Context, private val radius: Float, private val surfaceAlpha: Int = 205) : FrameLayout(c) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private val pos = IntArray(2)
@@ -134,14 +134,14 @@ class Glass(c: Context, private val radius: Float) : FrameLayout(c) {
             runtime.setFloatUniform("resolution", w, h)
             runtime.setFloatUniform("tilt", GlassMotion.tiltX, GlassMotion.tiltY)
             paint.shader = runtime
-            paint.alpha = if (backdrop != null) 255 else 225
+            paint.alpha = surfaceAlpha.coerceIn(70, 255)
             paint.style = Paint.Style.FILL
             canvas.drawRoundRect(rect, radius, radius, paint)
         } else {
             // Android 12 and below: blurred wallpaper fallback with a soft translucent wash.
             paint.style = Paint.Style.FILL
             paint.shader = contentShader
-            paint.alpha = if (backdrop != null) 150 + Backdrop.level else 180
+            paint.alpha = (surfaceAlpha * (if (backdrop != null) 0.78f else 0.88f)).toInt().coerceIn(55, 220)
             canvas.drawRoundRect(rect, radius, radius, paint)
             paint.shader = LinearGradient(0f, 0f, w, h,
                 Color.argb(65 + Backdrop.level / 2, 255, 255, 255),
