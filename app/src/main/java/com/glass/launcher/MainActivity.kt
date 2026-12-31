@@ -206,7 +206,12 @@ class MainActivity : Activity() {
                 else startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
             }
         })
-        dock.addView(row)
+        val dockScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(row, HorizontalScrollView.LayoutParams(-2, -2))
+        }
+        dock.addView(dockScroll, FrameLayout.LayoutParams(-1, -2))
         page.addView(dock, -1, -2)
 
         island = TextView(this).apply {
