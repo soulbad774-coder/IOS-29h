@@ -34,7 +34,7 @@ class LockActivity : Activity() {
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF14203A.toInt()) }
         val wall = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         root.addView(wall, -1, -1)
-        try { getSharedPreferences("glass", MODE_PRIVATE).getString("wall", null)?.let { wall.setImageURI(Uri.parse(it)) } } catch (_: Exception) {}
+        try { (getSharedPreferences("glass", MODE_PRIVATE).getString("lockWall", null) ?: getSharedPreferences("glass", MODE_PRIVATE).getString("wall", null))?.let { wall.setImageURI(Uri.parse(it)) } } catch (_: Exception) {}
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -133,7 +133,7 @@ class LockActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (e.action == MotionEvent.ACTION_DOWN) downY = e.rawY
+        if (e.action == MotionEvent.ACTION_DOWN) { downY = e.rawY; GlassFeedback.tap(this, window.decorView) }
         if (e.action == MotionEvent.ACTION_UP && downY - e.rawY > 150 * resources.displayMetrics.density) {
             if (Build.VERSION.SDK_INT >= 26) getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, null)
             finish()
