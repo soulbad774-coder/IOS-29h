@@ -85,8 +85,33 @@ class MainActivity : Activity() {
             setOnLongClickListener { cycleHomeStyle(); true }
         }
         battery = TextView(this).apply { setTextColor(Color.WHITE); gravity = Gravity.CENTER }
-        page.addView(date, -1, -2)
-        page.addView(clock, -1, -2)
+        // Two-line transparent 3D glass clock: date above, oversized time below.
+        val clockPanel = Glass(this, 30 * dp).apply {
+            setPadding(px(12), px(12), px(12), px(14))
+        }
+        val clockStack = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        date.apply {
+            textSize = 16f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setShadowLayer(8f, 0f, 2f, 0x99000000.toInt())
+        }
+        clock.apply {
+            textSize = 92f
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            setShadowLayer(18f, 0f, 6f, 0xCC000000.toInt())
+            letterSpacing = -0.045f
+        }
+        clockStack.addView(date, LinearLayout.LayoutParams(-1, -2))
+        clockStack.addView(clock, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = px(-2)
+        })
+        clockPanel.addView(clockStack, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        page.addView(clockPanel, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = px(8)
+        })
         page.addView(battery, -1, -2)
 
         val defaultLauncher = Glass(this, 18 * dp)
@@ -258,7 +283,7 @@ class MainActivity : Activity() {
     private fun applyHomeStyle() {
         val style = prefs.getInt("homeStyle", 0).coerceIn(0, homeStyles.lastIndex)
         val columns = intArrayOf(4, 5, 3, 4, 5, 3, 4, 4)[style]
-        val sizes = floatArrayOf(96f, 68f, 132f, 84f, 76f, 108f, 88f, 100f)
+        val sizes = floatArrayOf(92f, 68f, 132f, 84f, 76f, 108f, 88f, 100f)
         grid.numColumns = columns
         grid.verticalSpacing = px(intArrayOf(16, 8, 22, 18, 6, 26, 14, 18)[style])
         date.visibility = if (style == 1 || style == 6) View.GONE else View.VISIBLE
