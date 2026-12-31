@@ -82,7 +82,7 @@ class MainActivity : Activity() {
             format12Hour = "h:mm"; format24Hour = "HH:mm"
             gravity = Gravity.CENTER; typeface = Typeface.create("sans-serif", Typeface.BOLD); includeFontPadding = false
             setShadowLayer(12f, 0f, 4f, 0x66000000)
-            setOnClickListener { save("color", (prefs.getInt("color", 0) + 1) % colors.size); styleClock() }
+            setOnClickListener { GlassFeedback.tap(this@MainActivity, it); save("color", (prefs.getInt("color", 0) + 1) % colors.size); styleClock() }
             setOnLongClickListener { cycleHomeStyle(); true }
         }
         battery = TextView(this).apply {
@@ -166,6 +166,10 @@ class MainActivity : Activity() {
         }
         row.addView(slider, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(pick)
+        row.addView(TextView(this).apply {
+            text = "Glass"; setTextColor(Color.WHITE); setPadding(px(8), px(8), 0, px(8))
+            setOnClickListener { openGlassSettings() }
+        })
         row.addView(TextView(this).apply {
             text = "Clock"; setTextColor(Color.WHITE); setPadding(px(8), px(8), 0, px(8))
             setOnClickListener { openClockSettings() }
@@ -342,6 +346,34 @@ class MainActivity : Activity() {
             }.setNegativeButton("Close", null).show()
     }
 
+    private fun openGlassSettings() {
+        val levels = intArrayOf(0, 25, 50, 75, 100)
+        val names = arrayOf("Crystal clear", "Clear", "Balanced", "Frosted", "Heavy frosted")
+        val current = prefs.getInt("level", 40)
+        val selected = levels.indices.minByOrNull { kotlin.math.abs(levels[it] - current) } ?: 2
+        val items = arrayOf(
+            "Glass opacity: " + names[selected],
+            "Choose separate lock-screen wallpaper",
+            if (prefs.getBoolean("tapTune", false)) "Tap tune: On" else "Tap tune: Off",
+            "Vibration: " + arrayOf("Off", "Light", "Medium", "Strong")[prefs.getInt("vibration", 1).coerceIn(0, 3)])
+        android.app.AlertDialog.Builder(this).setTitle("Liquid glass settings")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> {
+                        val next = (selected + 1) % levels.size
+                        Backdrop.level = levels[next]
+                        save("level", levels[next])
+                        redraw(root)
+                    }
+                    1 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 2)
+                    2 -> prefs.edit().putBoolean("tapTune", !prefs.getBoolean("tapTune", false)).apply()
+                    3 -> prefs.edit().putInt("vibration", (prefs.getInt("vibration", 1) + 1) % 4).apply()
+                }
+                openGlassSettings()
+            }.setNegativeButton("Close", null).show()
+    }
+
     private fun updateBatteryDisplay(pct: Int, charging: Boolean) {
         val fill = if (prefs.getBoolean("batteryFill", true)) {
             val blocks = (pct.coerceIn(0, 100) / 10).coerceIn(0, 10)
@@ -387,10 +419,18 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         val uri = data?.data ?: return
-        if (req != 1 || res != RESULT_OK) return
+        if (res != RESULT_OK) return
         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        prefs.edit().putString("wall", uri.toString()).apply()
-        root.post { loadWallpaper() }
+        when (req) {
+            1 -> {
+                prefs.edit().putString("wall", uri.toString()).apply()
+                root.post { loadWallpaper() }
+            }
+            2 -> {
+                prefs.edit().putString("lockWall", uri.toString()).apply()
+                Toast.makeText(this, "Lock wallpaper saved", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun loadWallpaper() {
